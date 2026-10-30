@@ -21,3 +21,6 @@ selenium-debug.log
 
 package-lock.json
 yarn.lock
+
+# Thông tin FTP deploy (chứa password, không commit)
+deploy.local.json

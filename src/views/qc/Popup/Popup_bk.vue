@@ -345,6 +345,13 @@
                 <h3>THÔNG TIN XỬ LÝ</h3>
               </div>
 
+              <div class="field-group" v-if="checkcallercaller()">
+                <div class="field-label">Ngày KH đánh giá</div>
+                <div class="field-value" v-if="!!detail.created_at">
+                  {{ detail.created_at | moment("DD/MM/YYYY HH:mm:ss") }}
+                </div>
+                <div class="field-value" v-else>N/A</div>
+              </div>
               <div class="field-group" v-if="!!detail.nguoi_goi">
                 <div class="field-label">Người gọi</div>
                 <div class="field-value">

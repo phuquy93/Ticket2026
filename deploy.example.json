@@ -1,0 +1,8 @@
+{
+  "host": "PROD_HOST",
+  "port": 21,
+  "secure": false,
+  "user": "PROD_USER",
+  "password": "",
+  "remoteDir": "/"
+}
