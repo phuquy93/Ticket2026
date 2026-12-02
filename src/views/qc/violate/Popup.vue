@@ -1139,13 +1139,13 @@
                       v-for="img in detail.multi_picture"
                       :key="img"
                       style="margin: 0 10px 10px 0; display: inline-block"
-                      :href="`http://apitk.stdmcl.com:8099/public/uploads/${detail.id}/${img}.png.webp`"
+                      :href="`${$apiTk}/public/uploads/${detail.id}/${img}.png.webp`"
                       target="_blank"
                     >
                       <img
                         width="200"
-                        :src="`http://apitk.stdmcl.com:8099/public/uploads/${detail.id}/${img}.png.webp`"
-                        :alt="`http://apitk.stdmcl.com:8099/public/uploads/${detail.id}/${img}.png.webp`"
+                        :src="`${$apiTk}/public/uploads/${detail.id}/${img}.png.webp`"
+                        :alt="`${$apiTk}/public/uploads/${detail.id}/${img}.png.webp`"
                       />
                     </a>
                   </div>
@@ -1680,7 +1680,7 @@ export default {
 
     this.is_loading = true;
 
-    let url = "http://apitk.stdmcl.com:8099/restful/checkpbn";
+    let url = process.env.VUE_APP_BASE_API + "/restful/checkpbn";
 
     const res = await fetch(url + "?sophieu=" + this.detail.pbn);
 
@@ -1706,7 +1706,7 @@ export default {
     }
 
     const res2 = await fetch(
-      "http://apitk.stdmcl.com:8099/restful/checkdt?sophieu=" + this.detail.pbn
+      process.env.VUE_APP_BASE_API + "/restful/checkdt?sophieu=" + this.detail.pbn
     );
 
     const json2 = await res2.json();

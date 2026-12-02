@@ -1363,7 +1363,7 @@
                       target="_blank"
                       style="color: blue"
                       :href="
-                        'http://apitk.stdmcl.com:8099/public/uploads/' +
+                        $apiTk + '/public/uploads/' +
                         detail.id +
                         '/' +
                         detail.mp3
@@ -1435,7 +1435,7 @@
                       target="_blank"
                       style="color: blue"
                       :href="
-                        'http://apitk.stdmcl.com:8099/public/uploads/' +
+                        $apiTk + '/public/uploads/' +
                         detail.id +
                         '/' +
                         detail.pdf +
@@ -1957,7 +1957,7 @@ export default {
     this.is_loading = true;
 
     const res = await fetch(
-      "http://apitk.stdmcl.com:8099/restful/checkpbn?sophieu=" + this.detail.pbn
+      process.env.VUE_APP_BASE_API + "/restful/checkpbn?sophieu=" + this.detail.pbn
     );
     const json = await res.json();
 
@@ -1979,7 +1979,7 @@ export default {
     }
 
     const res2 = await fetch(
-      "http://apitk.stdmcl.com:8099/restful/checkdt?sophieu=" + this.detail.pbn
+      process.env.VUE_APP_BASE_API + "/restful/checkdt?sophieu=" + this.detail.pbn
     );
 
     const json2 = await res2.json();
@@ -1998,7 +1998,7 @@ export default {
     }
 
     const res3 = await fetch(
-      "http://apitk.stdmcl.com:8099/restful/getgiavattu?sophieu=" +
+      process.env.VUE_APP_BASE_API + "/restful/getgiavattu?sophieu=" +
         this.detail.pbn
     );
 

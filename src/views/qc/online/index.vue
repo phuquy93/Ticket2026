@@ -105,7 +105,7 @@
           :plain="storeField !== 'code_store_vipham'"
           @click="handleStoreField('code_store_vipham')"
         >
-          Ticket chi nhánh xử lý
+          Ticket chi nhánh nhận
         </el-button>
       </el-col>
       <el-col :span="5">
@@ -114,7 +114,7 @@
           :plain="storeField !== 'code_store_rate'"
           @click="handleStoreField('code_store_rate')"
         >
-          Ticket chi nhánh nhận
+          Ticket chi nhánh xử lý
         </el-button>
       </el-col>
     </el-row>

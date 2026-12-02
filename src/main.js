@@ -50,6 +50,9 @@ import money from 'v-money'
 
 Vue.use(money, { precision: 4 })
 
+// Host API ticket (tự chọn theo port, xem vue.config.js) - dùng trong template: $apiTk
+Vue.prototype.$apiTk = process.env.VUE_APP_BASE_API
+
 Vue.config.productionTip = false
 
 new Vue({

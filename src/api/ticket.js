@@ -1,4 +1,5 @@
 import { request } from "@/utils/fetch";
+import { getUser } from "@/utils/auth.js";
 
 export function postExcel(data) {
   return request({
@@ -161,6 +162,12 @@ export function getLists(data) {
   if (data.description) {
     description = "&description=" + data.description;
   }
+  // ID đại diện (ticket tổng): chỉ truyền khi có nhập
+  let id_chinh = "";
+  const idChinh = String(data.id_chinh ?? "").trim();
+  if (idChinh) {
+    id_chinh = "&id_chinh=" + encodeURIComponent(idChinh);
+  }
   return request({
     url:
       "/restful/listticket?page=" +
@@ -191,7 +198,8 @@ export function getLists(data) {
       sort_so_lan_hen_ticket +
       "&tienphat=" +
       data.tienphat +
-      device,
+      device +
+      id_chinh,
     method: "get",
   });
 }
@@ -331,6 +339,63 @@ export function saverateCustomer(data) {
 export function updateVattu(data, id) {
   return request({
     url: "/restful/appchangesoluongvattu?id=" + id,
+    method: "post",
+    data,
+  });
+}
+
+// Tạo ticket tổng (ticket lắp đặt Đợi ra biên bản).
+// data (JSON): { ids: number[], id_chinh: number, tienphat: number }
+export function taoTicketTong(data) {
+  return request({
+    url: "/restful/taotickettong?",
+    method: "post",
+    data,
+  });
+}
+
+// ---- Import Excel ticket tổng --------------------------------------------
+// Base URL + token giống utils/fetch.js (fetch.js chỉ trả JSON, còn API này có thể trả file).
+function ticketTongUrl(path = "importtickettong") {
+  const base =
+    window.location.host === "dmcltk.stdmcl.com:8099"
+      ? process.env.VUE_APP_BASE_API
+      : process.env.VUE_APP_BASE_API_DEV;
+  const user = getUser();
+  const token = user ? "&" + JSON.parse(user).join("&") : "";
+  return base + "/restful/" + path + "?" + token;
+}
+
+// GET file mẫu import ticket tổng (Mau_import_ticket_tong.xlsx)
+export function mauFileTicketTongUrl() {
+  return ticketTongUrl("maufileimporttickettong");
+}
+
+// POST file Excel (API chỉ nhận POST). formData: { file_input_csv, kiemtra? (1 = chỉ kiểm tra) }
+// Trả về { type: "json", data } hoặc { type: "file", blob, filename } nếu server trả file.
+export async function importTicketTong(formData) {
+  const res = await fetch(ticketTongUrl(), { method: "POST", body: formData });
+  const contentType = res.headers.get("content-type") || "";
+  if (contentType.includes("application/json") || contentType.includes("text/")) {
+    const text = await res.text();
+    try {
+      return { type: "json", data: JSON.parse(text) };
+    } catch (e) {
+      return { type: "json", data: { status: res.status, message: text } };
+    }
+  }
+  const blob = await res.blob();
+  const disposition = res.headers.get("content-disposition") || "";
+  const match = disposition.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+  const filename = match ? decodeURIComponent(match[1]) : "ket-qua-ticket-tong.xlsx";
+  return { type: "file", blob, filename };
+}
+
+// Sửa Tiền phạt + Nội dung vi phạm ticket Đợi ra biên bản (PN14 / KDOL).
+// data: FormData { id, tienphat?, noidungvipham? }
+export function suaViPhamBienBan(data) {
+  return request({
+    url: "/restful/suaviphambienban?",
     method: "post",
     data,
   });

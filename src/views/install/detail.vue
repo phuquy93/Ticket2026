@@ -16,6 +16,61 @@
                 {{ ruleApproved(detail.approved) }}
               </span>
             </div>
+            <!-- Chỉ ticket lắp đặt đang Đợi ra biên bản (approved = 3) -->
+            <div
+              v-if="detail.approved === 3"
+              class="popup-status bb-form no-print"
+              data-html2canvas-ignore
+            >
+              <el-input
+                v-model="bbForm.id_chinh"
+                size="small"
+                placeholder="ID đại diện"
+                clearable
+                style="width: 160px"
+              />
+              <el-input
+                :value="formatTienPhat(bbForm.tienphat)"
+                size="small"
+                placeholder="Tiền phạt"
+                clearable
+                inputmode="numeric"
+                style="width: 160px"
+                @input="bbForm.tienphat = String($event || '').replace(/\D/g, '')"
+              />
+              <el-button
+                size="small"
+                type="primary"
+                :loading="bbSaving"
+                @click="handleSaveBB"
+              >
+                Lưu
+              </el-button>
+            </div>
+            <!-- Trạng thái khác: chỉ hiển thị ID đại diện / Tiền phạt, không cho sửa -->
+            <div
+              v-else-if="bbForm.id_chinh || bbForm.tienphat"
+              class="popup-status bb-form"
+            >
+              <template v-if="bbForm.id_chinh">
+                <span class="status-label">ID đại diện:</span>
+                <el-input
+                  :value="bbForm.id_chinh"
+                  size="small"
+                  disabled
+                  style="width: 140px"
+                />
+              </template>
+              <template v-if="bbForm.tienphat">
+                <span class="status-label">Tiền phạt:</span>
+                <el-input
+                  :value="formatTienPhat(bbForm.tienphat)"
+                  size="small"
+                  disabled
+                  style="width: 140px"
+                />
+              </template>
+            </div>
             <h1
               v-if="
                 (disabled() &&
@@ -1206,6 +1261,7 @@ import {
   saveStore,
   getLog,
   updateRecord,
+  taoTicketTong,
 } from "@/api/ticket";
 import { Message } from "element-ui";
 import { getUser } from "@/utils/auth.js";
@@ -1232,6 +1288,8 @@ export default {
   data() {
     return {
       mainTab: "info",
+      bbForm: { id_chinh: "", tienphat: "" },
+      bbSaving: false,
       coupon: "Xử lý theo quy định công ty",
       phone: "",
       phoneNv: "",
@@ -1338,6 +1396,7 @@ export default {
       }).then(async (res0) => {
         if (res0.status === 200) {
           this.detail = res0.data.data[0];
+          this.fillBBForm(this.detail);
           this.loadingDepartment = true;
           if (this.detail.id) {
             getlists().then((res) => {
@@ -1434,6 +1493,79 @@ export default {
     });
   },
   methods: {
+    // Hiển thị tiền phạt dạng 2.000.000 (bbForm.tienphat luôn lưu số thô, không dấu chấm)
+    formatTienPhat(value) {
+      const digits = String(value || "").replace(/\D/g, "");
+      return digits ? digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".") : "";
+    },
+    // Đổ id_tong / tienphat từ API vào ô ID chính / Tiền phạt
+    fillBBForm(d) {
+      if (!d) return;
+      const tien = Number(d.tienphat);
+      this.bbForm = {
+        id_chinh: d.id_tong ? String(d.id_tong) : "",
+        tienphat:
+          d.tienphat !== null && d.tienphat !== "" && !isNaN(tien)
+            ? String(Math.round(tien))
+            : "",
+      };
+    },
+    // Sau khi lưu: gọi lại list theo id ticket để lấy id_tong / tienphat mới
+    reloadBB() {
+      getLists({
+        tienphat: "",
+        page: 1,
+        approved: "",
+        code_store: "",
+        phone: "",
+        date_cre_date_start: "",
+        date_cre_date_end: "",
+        type: 7,
+        id: this.detail.id,
+      }).then((res) => {
+        const row = res && res.status === 200 && res.data.data[0];
+        if (!row) return;
+        this.$set(this.detail, "id_tong", row.id_tong);
+        this.$set(this.detail, "tienphat", row.tienphat);
+        this.fillBBForm(row);
+      });
+    },
+    // Tạo ticket tổng: ID chính + Tiền phạt cho ticket lắp đặt Đợi ra biên bản
+    handleSaveBB() {
+      if (this.bbSaving) return;
+      const idChinh = String(this.bbForm.id_chinh || "").trim();
+      const tienphat = String(this.bbForm.tienphat || "").replace(/\D/g, ""); // bỏ dấu chấm
+      if (!/^\d+$/.test(idChinh)) {
+        this.$message.error("ID chính phải là số");
+        return;
+      }
+      if (tienphat === "") {
+        this.$message.error("Chưa nhập tiền phạt");
+        return;
+      }
+      const payload = {
+        ids: [Number(this.detail.id)],
+        id_chinh: Number(idChinh),
+        tienphat: Number(tienphat),
+      };
+      this.bbSaving = true;
+      taoTicketTong(payload)
+        .then((res) => {
+          if (Number(res.status) !== 200) {
+            this.$message.error(res.message || "Lưu không thành công");
+            return;
+          }
+          this.$message.success(res.message || "Lưu thành công");
+          this.reloadBB();
+          this.$emit("getlists", this.page);
+        })
+        .catch(() => {
+          this.$message.error("Lưu không thành công");
+        })
+        .finally(() => {
+          this.bbSaving = false;
+        });
+    },
     handleSave() {
       const formData = new FormData();
       formData.append("id", this.detail.id);
@@ -1466,7 +1598,7 @@ export default {
       const info = {};
       try {
         const res = await fetch(
-          "http://apitk.stdmcl.com:8099/restful/checkpbn?sophieu=" +
+          process.env.VUE_APP_BASE_API + "/restful/checkpbn?sophieu=" +
             this.detail.pbn
         );
         const json = await res.json();
@@ -1498,7 +1630,7 @@ export default {
         }
 
         const res2 = await fetch(
-          "http://apitk.stdmcl.com:8099/restful/checkdt?sophieu=" +
+          process.env.VUE_APP_BASE_API + "/restful/checkdt?sophieu=" +
             this.detail.pbn
         );
         const json2 = await res2.json();
@@ -2130,5 +2262,15 @@ export default {
 }
 .detailprint .box-detail .box h3 {
   font-size: 14px !important;
+}
+.bb-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@media print {
+  .no-print {
+    display: none !important;
+  }
 }
 </style>

@@ -96,6 +96,10 @@
     >
       <span class="table-legend__box"></span>
       <span>Yêu cầu xử lý</span>
+      <template v-if="canSuaViPhamUser()">
+        <span class="table-legend__box table-legend__box--chua-sua"></span>
+        <span>Chưa sửa vi phạm</span>
+      </template>
     </div>
     <el-table
       ref="table"
@@ -105,8 +109,9 @@
       border
       height="550"
        :row-class-name="tableRowClassName"
+      :cell-class-name="chuaSuaViPhamCellClass"
     >
-      <el-table-column label="ID" width="120" fixed="left">
+      <el-table-column label="ID" width="150" fixed="left">
         <template slot-scope="scope">
           <span
             @click="handleDetail(scope.row)"
@@ -135,6 +140,15 @@
             style="margin: 10px 0 0 0"
             @click="handleDelete(scope.row)"
             >Xóa</el-button
+          >
+          <el-button
+            v-if="canSuaViPham(scope.row)"
+            style="margin: 10px 0 0 0; white-space: nowrap"
+            size="small"
+            icon="el-icon-edit"
+            type="warning"
+            @click="handleSuaViPham(scope.row)"
+            >Sửa vi phạm</el-button
           >
         </template>
       </el-table-column>
@@ -192,10 +206,25 @@
           <el-tag :type="ruleApprovedType(scope.row.approved)">
             {{ ruleApproved(scope.row.approved) }}</el-tag
           >
+          <el-tooltip
+            v-if="daSuaViPham(scope.row)"
+            :content="'Sửa lúc ' + (thoiGianSuaViPham(scope.row) || '-')"
+            placement="top"
+          >
+            <el-tag size="mini" type="danger" effect="plain" style="margin-top: 6px"
+              >Đã sửa vi phạm</el-tag
+            >
+          </el-tooltip>
         </template>
       </el-table-column>
     </el-table>
     <Add v-if="formAdd" :dialog-visible="formAdd" :form-add="formAdd" />
+
+    <SuaViPhamDialog
+      :visible.sync="suaViPhamVisible"
+      :ticket="suaViPhamTicket"
+      @saved="getLists(page)"
+    />
 
     <el-dialog
       :visible.sync="dialogVisible"
@@ -243,6 +272,14 @@ import openDetailFromQuery from "@/utils/openDetailFromQuery";
 import { Message } from "element-ui";
 import { removeData, getUser } from "@/utils/auth.js";
 import Add from "./add.vue";
+import SuaViPhamDialog from "@/components/SuaViPhamDialog";
+import {
+  canSuaViPham,
+  canSuaViPhamUser,
+  daSuaViPham,
+  thoiGianSuaViPham,
+  chuaSuaViPhamCellClass,
+} from "@/utils/suaViPham";
 
 let url = "";
 
@@ -254,12 +291,15 @@ if (window.location.host === "dmcltk.stdmcl.com:8099") {
 
 export default {
   name: "ComponentCompleted",
-  components: { Popup, Add },
+  components: { Popup, Add, SuaViPhamDialog },
   mixins: [openDetailFromQuery],
   data() {
     return {
       formAdd: false,
       lists: [],
+
+      suaViPhamVisible: false,
+      suaViPhamTicket: null,
 
       loading: false,
       loadingStore: false,
@@ -310,6 +350,15 @@ export default {
     this.getLists(1);
   },
   methods: {
+    canSuaViPham,
+    canSuaViPhamUser,
+    daSuaViPham,
+    thoiGianSuaViPham,
+    chuaSuaViPhamCellClass,
+    handleSuaViPham(row) {
+      this.suaViPhamTicket = row;
+      this.suaViPhamVisible = true;
+    },
      tableRowClassName({ row, rowIndex }) {
       if (row.show_color === 1) {
         return "warning-row";

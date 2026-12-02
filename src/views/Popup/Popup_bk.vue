@@ -1076,7 +1076,7 @@ export default {
     this.is_loading = true;
 
     const res = await fetch(
-      "http://apitk.stdmcl.com:8099/restful/checkpbn?sophieu=" + this.detail.pbn
+      process.env.VUE_APP_BASE_API + "/restful/checkpbn?sophieu=" + this.detail.pbn
     );
     const json = await res.json();
 

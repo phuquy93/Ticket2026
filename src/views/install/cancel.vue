@@ -67,6 +67,13 @@
             placeholder="Ngày kết thúc"
           />
         </el-col>
+        <el-col :span="5">
+          <el-input
+            v-model="form.id_chinh"
+            placeholder="Nhập ID đại diện"
+            clearable
+          />
+        </el-col>
       </el-row>
       <div class="filter-actions">
         <el-button type="primary" icon="el-icon-search" @click="handleStore">
@@ -310,6 +317,7 @@ export default {
         tienphat: "",
         id: "",
         pbn: "",
+        id_chinh: "",
         date_cre_date_start: "",
         date_cre_date_end: "",
         code_store:
@@ -450,6 +458,7 @@ export default {
         date_cre_date_start,
         date_cre_date_end,
         type: 7,
+        id_chinh: this.form.id_chinh,
         id: this.form.id,
       })
         .then((res) => {

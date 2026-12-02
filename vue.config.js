@@ -43,6 +43,24 @@ module.exports = {
     // when there are many pages, it will cause too many meaningless requests
     config.plugins.delete('prefetch')
 
+    // Chọn API theo port của trang lúc chạy (runtime):
+    // trang mở ở port 11443 (https) -> https://apitk.stdmcl.com:11443
+    // các port khác                 -> http://apitk.stdmcl.com:8099
+    // Chỉ áp dụng cho biến env đang trỏ tới apitk.stdmcl.com.
+    const API_TK_RUNTIME =
+      '(typeof window !== "undefined" && window.location.port === "11443"' +
+      ' ? "https://apitk.stdmcl.com:11443"' +
+      ' : "http://apitk.stdmcl.com:8099")'
+    config.plugin('define').tap(args => {
+      const env = args[0]['process.env']
+      ;['VUE_APP_BASE_API', 'VUE_APP_BASE_API_DEV'].forEach(key => {
+        if (env[key] && env[key].includes('apitk.stdmcl.com')) {
+          env[key] = API_TK_RUNTIME
+        }
+      })
+      return args
+    })
+
     // set svg-sprite-loader
     config.module
       .rule('svg')

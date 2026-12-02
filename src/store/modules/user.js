@@ -1,6 +1,8 @@
 import { logout, login } from '@/api/user'
 import { removeData, setUser, getUser, setUserCall, getUserCall } from '@/utils/auth'
 import router, { resetRouter } from '@/router'
+import { clearIdentityToken } from '@/api/identity'
+import { unregisterPush } from '@/utils/firebase'
 
 const state = {
   name: '',
@@ -49,9 +51,12 @@ const actions = {
   // user logout
   logout({ commit }) {
     return new Promise((resolve, reject) => {
-      logout().then(() => {
+      logout().then(async() => {
         resetRouter()
         removeData('ticket_user')
+        // Hủy đăng ký push trước khi xóa token Identity
+        await unregisterPush()
+        clearIdentityToken()
         router.push({ path: '/login' })
         resolve()
       }).catch(error => {

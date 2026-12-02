@@ -159,6 +159,18 @@
             placeholder="Nhập CaseOut"
           />
         </el-form-item>
+        <el-form-item label="Agent Num">
+          <el-input v-model="role.agentNum" placeholder="Nhập Agent Num" />
+        </el-form-item>
+        <el-form-item label="Extension">
+          <el-input v-model="role.extension" placeholder="Nhập Extension" />
+        </el-form-item>
+        <el-form-item label="Queue Num">
+          <el-input v-model="role.queueNum" placeholder="Nhập Queue Num" />
+        </el-form-item>
+        <el-form-item label="Agent Pass">
+          <el-input v-model="role.agentPass" placeholder="Nhập Agent Pass" />
+        </el-form-item>
 
         <el-form-item label="Kích hoạt" prop="status">
           <el-select v-model="role.status" placeholder="Select">
@@ -321,6 +333,10 @@ const defaultRole = {
   status: "1",
   rule: 2,
   code_store: [],
+  agentNum: "",
+  extension: "",
+  queueNum: "",
+  agentPass: "",
   flag_content: {
     username_call: "",
     password_call: "",
@@ -361,6 +377,10 @@ export default {
         status: 1,
         rule: 2,
         code_store: [],
+        agentNum: "",
+        extension: "",
+        queueNum: "",
+        agentPass: "",
         flag_content: {
           username_call: "",
           password_call: "",
@@ -662,6 +682,10 @@ export default {
         data.password = "";
 
         if (!data.code_store) data.code_store = [];
+
+        ["agentNum", "extension", "queueNum", "agentPass"].forEach((key) => {
+          if (data[key] === undefined || data[key] === null) data[key] = "";
+        });
 
         this.role = Object.assign({}, data);
 

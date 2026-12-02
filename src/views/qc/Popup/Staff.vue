@@ -74,7 +74,7 @@ export default {
   },
   async created() {
     const res = await fetch(
-      `http://apitk.stdmcl.com:8099/restful/getdanhsachnhanvien?code_store=${this.code_store}`
+      `${process.env.VUE_APP_BASE_API}/restful/getdanhsachnhanvien?code_store=${this.code_store}`
     );
 
     const json = await res.json();

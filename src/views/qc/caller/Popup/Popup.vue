@@ -1653,7 +1653,7 @@ export default {
 
     this.is_loading = true;
 
-    let url = "http://apitk.stdmcl.com:8099/restful/checkpbn";
+    let url = process.env.VUE_APP_BASE_API + "/restful/checkpbn";
 
     const res = await fetch(url + "?sophieu=" + this.detail.pbn);
 
@@ -1678,7 +1678,7 @@ export default {
     }
 
     const res2 = await fetch(
-      "http://apitk.stdmcl.com:8099/restful/checkdt?sophieu=" + this.detail.pbn
+      process.env.VUE_APP_BASE_API + "/restful/checkdt?sophieu=" + this.detail.pbn
     );
 
     const json2 = await res2.json();

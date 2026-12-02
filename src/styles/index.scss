@@ -855,6 +855,17 @@ body::-webkit-scrollbar-thumb {
   flex-shrink: 0;
 }
 
+/* Ticket Đợi ra biên bản chưa sửa vi phạm (chưa có flag_content.sua_vipham_bb) -> tô ô ID */
+.el-table td.chua-sua-vipham-cell {
+  background: #fef0f0 !important;
+  box-shadow: inset 4px 0 0 #f56c6c;
+}
+.table-legend__box--chua-sua {
+  margin-left: 14px;
+  background: #fef0f0;
+  border-color: #f56c6c;
+}
+
 /* ============================================================
    Bố cục 2-card cho các trang danh sách (tìm kiếm + bảng)
    — theo Ticket_UI_2026. Chỉ áp cho trang có class .list-page /

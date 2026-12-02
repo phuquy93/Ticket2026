@@ -1,5 +1,6 @@
 <template>
   <div class="app-container">
+    <NotificationLogin @success="handleNotiLoginSuccess" />
     <div
       style="display: flex"
       v-if="
@@ -388,6 +389,8 @@ import { getLists, postExcelqc } from "@/api/ticket";
 import openDetailFromQuery from "@/utils/openDetailFromQuery";
 import { Message } from "element-ui";
 import { removeData, getUser } from "@/utils/auth.js";
+import NotificationLogin from "@/components/NotificationLogin";
+import { registerPush } from "@/utils/firebase";
 
 let url = "";
 
@@ -399,7 +402,7 @@ if (window.location.host === "dmcltk.stdmcl.com:8099") {
 
 export default {
   name: "ComponentCompleted",
-  components: { Popup },
+  components: { Popup, NotificationLogin },
   mixins: [openDetailFromQuery],
   data() {
     return {
@@ -465,8 +468,13 @@ export default {
       this.form.approved = this.routeParam("approved");
     }
     this.getLists(1);
+    // Init Firebase + bật nhận push (bỏ qua nếu chưa đăng nhập Identity)
+    registerPush();
   },
   methods: {
+    handleNotiLoginSuccess(data) {
+      console.log("[NhanNotification][urgent] Đăng nhập thành công | user:", data.username);
+    },
     handleFileChange(file, fileList) {
       this.file = file;
     },

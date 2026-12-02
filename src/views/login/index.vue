@@ -5,7 +5,7 @@
         <div>
           <img
             class="auth-logo"
-            src="http://180.16.1.133:8080/js/app_serial_system/img/logo.png"
+            src="@/assets/logo.png"
             alt="Điện Máy Chợ Lớn"
           />
           <span class="portal-pill"><span class="dot" /> Cổng Ticket</span>
@@ -92,6 +92,7 @@
 </template>
 <script>
 import { removeData } from "../../utils/auth";
+import { loginIdentitySilent } from "@/api/identity";
 export default {
   data() {
     return {
@@ -144,10 +145,15 @@ export default {
           formData.append("username", this.ruleForm.username);
           formData.append("password", this.ruleForm.password);
 
+          const { username, password } = this.ruleForm;
+
           this.$store
             .dispatch("user/login", formData)
-            .then((res) => {
+            .then(async (res) => {
               if (Number(res.status) === 200) {
+                // Login ticket OK -> dùng cùng user/pass đăng nhập Identity.
+                // Fail cũng bỏ qua, không báo lỗi (đăng nhập lại ở trang Cuộc gọi khẩn).
+                await loginIdentitySilent(username, password);
                 if (this.$route.query.redirect) {
                   window.location.href = this.$route.query.redirect;
                 } else {

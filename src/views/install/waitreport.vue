@@ -67,8 +67,23 @@
             placeholder="Ngày kết thúc"
           />
         </el-col>
+        <el-col :span="5">
+          <el-input
+            v-model="form.id_chinh"
+            placeholder="Nhập ID đại diện"
+            clearable
+          />
+        </el-col>
       </el-row>
       <div class="filter-actions">
+        <el-button
+          type="success"
+          plain
+          icon="el-icon-upload2"
+          @click="ticketTongVisible = true"
+        >
+          Import excel
+        </el-button>
         <el-button type="primary" icon="el-icon-search" @click="handleStore">
           Tìm kiếm
         </el-button>
@@ -83,6 +98,10 @@
         >
           <span class="table-legend__box"></span>
           <span>Yêu cầu xử lý</span>
+          <template v-if="canSuaViPhamUser()">
+            <span class="table-legend__box table-legend__box--chua-sua"></span>
+            <span>Chưa sửa vi phạm</span>
+          </template>
         </div>
         <div class="table-card__actions">
           <el-button
@@ -117,6 +136,7 @@
         border
         max-height="550"
         :row-class-name="tableRowClassName"
+        :cell-class-name="chuaSuaViPhamCellClass"
       >
         <el-table-column label="ID" width="110" fixed="left">
           <template slot-scope="scope">
@@ -150,6 +170,16 @@
                   circle
                   title="Xóa"
                   @click="handleDelete(scope.row)"
+                />
+                <el-button
+                  v-if="canSuaViPham(scope.row)"
+                  size="mini"
+                  icon="el-icon-edit"
+                  type="warning"
+                  plain
+                  circle
+                  title="Sửa vi phạm"
+                  @click="handleSuaViPham(scope.row)"
                 />
               </div>
             </div>
@@ -237,6 +267,19 @@
             <el-tag :type="ruleApprovedType(scope.row.approved)">
               {{ ruleApproved(scope.row.approved) }}</el-tag
             >
+            <el-tooltip
+              v-if="daSuaViPham(scope.row)"
+              :content="'Sửa lúc ' + (thoiGianSuaViPham(scope.row) || '-')"
+              placement="top"
+            >
+              <el-tag
+                size="mini"
+                type="danger"
+                effect="plain"
+                style="margin-top: 6px"
+                >Đã sửa vi phạm</el-tag
+              >
+            </el-tooltip>
           </template>
         </el-table-column>
       </el-table>
@@ -253,6 +296,17 @@
     </div>
 
     <Add v-if="formAdd" :dialog-visible="formAdd" :form-add="formAdd" />
+
+    <SuaViPhamDialog
+      :visible.sync="suaViPhamVisible"
+      :ticket="suaViPhamTicket"
+      @saved="getLists(page)"
+    />
+
+    <TicketTongExcelDialog
+      :visible.sync="ticketTongVisible"
+      @done="getLists(page)"
+    />
 
     <el-drawer
       :visible.sync="dialogVisible"
@@ -279,6 +333,15 @@ import openDetailFromQuery from "@/utils/openDetailFromQuery";
 import { Message } from "element-ui";
 import { removeData, getUser } from "@/utils/auth.js";
 import Add from "./add.vue";
+import SuaViPhamDialog from "@/components/SuaViPhamDialog";
+import TicketTongExcelDialog from "@/components/TicketTongExcelDialog";
+import {
+  canSuaViPham,
+  canSuaViPhamUser,
+  daSuaViPham,
+  thoiGianSuaViPham,
+  chuaSuaViPhamCellClass,
+} from "@/utils/suaViPham";
 
 let url = "";
 
@@ -290,12 +353,17 @@ if (window.location.host === "dmcltk.stdmcl.com:8099") {
 
 export default {
   name: "ComponentCompleted",
-  components: { Popup, Add },
+  components: { Popup, Add, SuaViPhamDialog, TicketTongExcelDialog },
   mixins: [openDetailFromQuery],
   data() {
     return {
       formAdd: false,
       lists: [],
+
+      suaViPhamVisible: false,
+      suaViPhamTicket: null,
+
+      ticketTongVisible: false,
 
       loading: false,
       loadingStore: false,
@@ -310,6 +378,7 @@ export default {
         tienphat: "",
         id: "",
         pbn: "",
+        id_chinh: "",
         date_cre_date_start: "",
         date_cre_date_end: "",
         code_store:
@@ -347,6 +416,15 @@ export default {
     this.getLists(1);
   },
   methods: {
+    canSuaViPham,
+    canSuaViPhamUser,
+    daSuaViPham,
+    thoiGianSuaViPham,
+    chuaSuaViPhamCellClass,
+    handleSuaViPham(row) {
+      this.suaViPhamTicket = row;
+      this.suaViPhamVisible = true;
+    },
      tableRowClassName({ row, rowIndex }) {
       if (row.show_color === 1) {
         return "warning-row";
@@ -455,6 +533,7 @@ export default {
         date_cre_date_start,
         date_cre_date_end,
         type: 7,
+        id_chinh: this.form.id_chinh,
         id: this.form.id,
       })
         .then((res) => {
