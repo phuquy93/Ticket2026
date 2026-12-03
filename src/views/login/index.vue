@@ -92,7 +92,8 @@
 </template>
 <script>
 import { removeData } from "../../utils/auth";
-import { loginIdentitySilent } from "@/api/identity";
+import { getIdentityToken, clearIdentityToken } from "@/api/identity";
+import { unregisterPush } from "@/utils/firebase";
 export default {
   data() {
     return {
@@ -145,15 +146,24 @@ export default {
           formData.append("username", this.ruleForm.username);
           formData.append("password", this.ruleForm.password);
 
-          const { username, password } = this.ruleForm;
+          const { username } = this.ruleForm;
 
           this.$store
             .dispatch("user/login", formData)
             .then(async (res) => {
               if (Number(res.status) === 200) {
-                // Login ticket OK -> dùng cùng user/pass đăng nhập Identity.
-                // Fail cũng bỏ qua, không báo lỗi (đăng nhập lại ở trang Cuộc gọi khẩn).
-                await loginIdentitySilent(username, password);
+                // Không tự đăng nhập Identity nữa: người dùng đăng nhập ở nút chuông
+                // trong trang Cuộc gọi khẩn. Phiên Identity còn lại của tài khoản khác
+                // thì hủy, tránh nhận nhầm thông báo của người trước.
+                const identity = getIdentityToken();
+                if (
+                  identity &&
+                  String(identity.username || "").trim().toLowerCase() !==
+                    String(username || "").trim().toLowerCase()
+                ) {
+                  await unregisterPush();
+                  clearIdentityToken();
+                }
                 if (this.$route.query.redirect) {
                   window.location.href = this.$route.query.redirect;
                 } else {

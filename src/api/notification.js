@@ -1,7 +1,10 @@
 // API Notification của SuperApp (token Identity tự gắn qua identityFetch).
 import { identityFetch } from "@/api/identity";
 
-const NOTIFICATION_BASE_URL = "https://api.notification.service.dienmaycholon.vn";
+// DEV/PRD theo file .env (VUE_APP_NOTIFICATION_BASE_URL); không khai báo => production
+const NOTIFICATION_BASE_URL = (
+  process.env.VUE_APP_NOTIFICATION_BASE_URL || "https://api.notification.service.dienmaycholon.vn"
+).replace(/\/+$/, "");
 
 const PLATFORM_WEB = 1; // 1 = web, 2 = android, 3 = ios
 

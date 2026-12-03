@@ -22,9 +22,12 @@ const firebaseConfig = {
   measurementId: "G-XLJPV0ZPLN",
 };
 
-// Web Push certificate (Firebase Console > Cloud Messaging) của project dmcl-super
-const VAPID_KEY =
-  "BH6gB9voGx8LovDj5iyXuOWKgegWOJhz3Ciki7PyuSMzJFlfdNnhw44xgGozgZI2H0A0LXazvCCBxIRD-7l1CS0";
+// Web Push certificate (Firebase Console > Cloud Messaging) của project dmcl-super.
+// Để trống -> Firebase dùng VAPID key mặc định (giống vue3-push-test, đã nhận push thật từ BE).
+// Key tự đặt chỉ chạy nếu đúng là cặp key đang có trong "Web Push certificates" của dmcl-super,
+// sai key thì getToken vẫn thành công nhưng FCM không giao được push.
+// Key cũ: "BH6gB9voGx8LovDj5iyXuOWKgegWOJhz3Ciki7PyuSMzJFlfdNnhw44xgGozgZI2H0A0LXazvCCBxIRD-7l1CS0"
+const VAPID_KEY = "";
 
 // Chỉ hiện các loại thông báo (data._action) này trên web
 export const ALLOWED_PUSH_ACTIONS = ["ticket.late_reported"];
@@ -120,6 +123,38 @@ function writeSavedFcm(value) {
 }
 
 /** Trả về messaging instance, null nếu trình duyệt/môi trường không hỗ trợ push. */
+// Service worker nhận push. Giữ scope mặc định của Firebase để dùng lại SW đã đăng ký trước đó.
+const SW_URL = "/firebase-messaging-sw.js";
+const SW_SCOPE = "/firebase-cloud-messaging-push-scope";
+const SW_ACTIVATE_TIMEOUT_MS = 15000;
+
+/** Chờ registration có SW ở trạng thái activated. */
+function waitForActiveWorker(reg) {
+  if (reg.active) return Promise.resolve(reg);
+  const sw = reg.installing || reg.waiting;
+  if (!sw) return Promise.reject(new Error("Không tìm thấy service worker đang cài đặt"));
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error("Service worker kích hoạt quá lâu, hãy tải lại trang"));
+    }, SW_ACTIVATE_TIMEOUT_MS);
+    sw.addEventListener("statechange", () => {
+      if (sw.state === "activated") {
+        clearTimeout(timer);
+        resolve(reg);
+      } else if (sw.state === "redundant") {
+        clearTimeout(timer);
+        reject(new Error("Cài đặt service worker thất bại"));
+      }
+    });
+  });
+}
+
+/** Đăng ký (hoặc lấy lại) service worker và chờ nó active. */
+async function getSwRegistration() {
+  const reg = await navigator.serviceWorker.register(SW_URL, { scope: SW_SCOPE });
+  return waitForActiveWorker(reg);
+}
+
 async function getMessagingSafe() {
   if (messaging) return messaging;
   if (!(await initFirebase())) return null;
@@ -137,17 +172,74 @@ function attachForegroundListener(m) {
   if (onMessageAttached) return;
   onMessageAttached = true;
   onMessage(m, (payload) => {
+    // [DEBUG] Log mọi push tới khi tab đang mở (kể cả bị lọc) — xoá khi test xong
+    console.log("[Push] Nhận:", payload);
     const n = payload.notification || {};
     const d = payload.data || {};
-    if (ALLOWED_PUSH_ACTIONS.indexOf(d._action) === -1) return;
-    ElNotification({
+    if (ALLOWED_PUSH_ACTIONS.indexOf(d._action) === -1) {
+      console.log("[Push] Bỏ qua vì _action không nằm trong ALLOWED_PUSH_ACTIONS:", d._action);
+      return;
+    }
+    const toast = ElNotification({
       title: n.title || d.title || "Thông báo",
-      message: n.body || d.body || "",
+      message: (n.body || d.body || "") + " (bấm để xem chi tiết)",
       type: "info",
       position: "bottom-right",
       duration: 8000,
+      onClick: () => {
+        toast.close();
+        openPushUrl(getPushUrl(d));
+      },
     });
   });
+  listenPushClicks();
+}
+
+/**
+ * Đường dẫn mở khi bấm thông báo, theo data._action.
+ * GIỮ TRÙNG với hàm pushPath trong public/firebase-messaging-sw.js.
+ */
+export function getPushUrl(data) {
+  const d = data || {};
+  if (d.url) return d.url;
+  if (d._action === "ticket.late_reported" && d._code) {
+    return "/manage/urgent?pbn=" + encodeURIComponent(d._code);
+  }
+  return "/";
+}
+
+/** Chuyển trang trong SPA (không reload). */
+export function openPushUrl(url) {
+  let path = url || "/";
+  try {
+    const u = new URL(path, window.location.origin);
+    if (u.origin !== window.location.origin) {
+      window.open(u.href, "_blank");
+      return;
+    }
+    path = u.pathname + u.search + u.hash;
+  } catch (e) {
+    // giữ nguyên path
+  }
+  // import động để tránh vòng import router <-> store <-> utils/firebase
+  import("@/router")
+    .then(({ default: router }) => router.push(path))
+    .catch(() => {}); // NavigationDuplicated / bị guard chặn -> bỏ qua
+}
+
+let pushClickChannel = null;
+/**
+ * Bấm thông báo Windows khi đã có tab mở: SW focus tab rồi báo qua BroadcastChannel,
+ * tab đang được focus sẽ chuyển tới trang chi tiết.
+ */
+function listenPushClicks() {
+  if (pushClickChannel || typeof BroadcastChannel === "undefined") return;
+  pushClickChannel = new BroadcastChannel("dmcl-push");
+  pushClickChannel.onmessage = (e) => {
+    const msg = e.data || {};
+    if (msg.type !== "open" || !document.hasFocus()) return;
+    openPushUrl(msg.url);
+  };
 }
 
 /**
@@ -200,8 +292,14 @@ async function doRegisterPush({ force = false }) {
       return null;
     }
 
-    // Firebase tự đăng ký service worker /firebase-messaging-sw.js
-    const token = await getToken(m, { vapidKey: VAPID_KEY });
+    // Tự đăng ký service worker và chờ active rồi mới getToken (giống vue3-push-test).
+    // Để Firebase tự đăng ký thì nó subscribe ngay khi SW còn "installing"
+    // -> lỗi "Subscription failed - no active Service Worker".
+    const swRegistration = await getSwRegistration();
+    const token = await getToken(m, {
+      vapidKey: VAPID_KEY || undefined,
+      serviceWorkerRegistration: swRegistration,
+    });
     if (!token) {
       console.warn("[Push] Không lấy được FCM token");
       setPushState({ status: "error", error: "Không lấy được FCM token" });
@@ -250,7 +348,7 @@ export async function showTestNotification() {
   // Ưu tiên service worker của Firebase (giống thông báo thật khi tab chạy nền)
   if ("serviceWorker" in navigator) {
     const reg =
-      (await navigator.serviceWorker.getRegistration("/firebase-cloud-messaging-push-scope")) ||
+      (await navigator.serviceWorker.getRegistration(SW_SCOPE)) ||
       (await navigator.serviceWorker.getRegistration());
     if (reg) {
       await reg.showNotification(title, opts);

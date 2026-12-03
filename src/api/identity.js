@@ -1,6 +1,9 @@
 // Đăng nhập Identity (dùng cho chức năng Nhận notification).
 // API ngoài hệ thống ticket nên gọi thẳng bằng fetch, không qua utils/fetch.js.
-const IDENTITY_BASE_URL = "https://api.identity.service.dienmaycholon.vn";
+// DEV/PRD theo file .env (VUE_APP_IDENTITY_BASE_URL); không khai báo => production
+const IDENTITY_BASE_URL = (
+  process.env.VUE_APP_IDENTITY_BASE_URL || "https://api.identity.service.dienmaycholon.vn"
+).replace(/\/+$/, "");
 const IDENTITY_LOGIN_URL = IDENTITY_BASE_URL + "/Identity/Login/Password";
 const IDENTITY_REFRESH_URL = IDENTITY_BASE_URL + "/Identity/RefreshToken";
 const IDENTITY_APP_CODE = "DMCLSUPER";
@@ -53,36 +56,6 @@ export function parseIdentityLogin(res) {
     return { error: "Đăng nhập thành công nhưng không nhận được token" };
   }
   return { tokenData };
-}
-
-/**
- * Đăng nhập Identity "im lặng" (dùng ngay sau khi login hệ thống ticket):
- * - Thành công -> lưu token, trả về object đã lưu.
- * - Thất bại / lỗi mạng / quá thời gian -> trả về null, KHÔNG throw, không báo lỗi.
- *   Người dùng có thể đăng nhập lại trong trang Cuộc gọi khẩn.
- */
-export async function loginIdentitySilent(username, password, timeoutMs = 5000) {
-  // Xóa token cũ (có thể của tài khoản khác) trước khi thử
-  clearIdentityToken();
-  const controller =
-    typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timer = setTimeout(() => controller && controller.abort(), timeoutMs);
-  try {
-    const res = await loginIdentity(username, password, {
-      signal: controller ? controller.signal : undefined,
-    });
-    const { tokenData, error } = parseIdentityLogin(res);
-    if (error) {
-      console.warn("[Identity] Đăng nhập tự động thất bại:", error);
-      return null;
-    }
-    return saveIdentityToken(tokenData, username);
-  } catch (e) {
-    console.warn("[Identity] Đăng nhập tự động lỗi (mạng/CORS/timeout):", e);
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 // ---- Lưu token Identity vào localStorage ----------------------------------
@@ -232,7 +205,7 @@ export async function getValidAccessToken() {
 
 /**
  * fetch có gắn token Identity (dùng cho API Notification...).
- * - Tự gắn header Authorization (token thô, KHÔNG có "Bearer").
+ * - Tự gắn header Authorization: "Bearer <accessToken>" (giống vue3-push-test).
  * - Gặp 401 -> refresh token 1 lần rồi gọi lại.
  * Trả về Response như fetch bình thường. Throw nếu chưa đăng nhập.
  */
@@ -243,7 +216,7 @@ export async function identityFetch(url, options = {}) {
   const doFetch = (t) =>
     fetch(url, {
       ...options,
-      headers: { ...(options.headers || {}), Authorization: t },
+      headers: { ...(options.headers || {}), Authorization: "Bearer " + t },
     });
 
   let res = await doFetch(token);

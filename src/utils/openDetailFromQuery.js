@@ -13,6 +13,13 @@ import { Message } from 'element-ui'
 //   đổi id cùng trang  -> AppMain key theo path nên không remount, watch id rồi tìm lại
 //
 // Yêu cầu trang dùng mixin có: form.id, lists.data, getLists(page), handleDetail(row).
+//
+// Mở theo phiếu biên nhận (trang có form.pbn, vd. bấm thông báo push "Phiếu giao trễ"):
+//   /manage/urgent?pbn=PBN26090512-BH-4
+//   -> lọc theo pbn; dòng có pbn trùng khớp (hoặc chỉ có 1 dòng) thì mở popup
+//   -> không có dòng nào: thử lại với phần gốc "PBN26090512" (bỏ hậu tố -BH-4)
+//   -> nhiều dòng: giữ danh sách đã lọc để người dùng tự chọn
+//   Có cả id và pbn thì ưu tiên id.
 
 // Đọc tham số từ query (?name=) hoặc từ hash (#a=1&name= / #a=1?name=)
 export function routeParam(route, name) {
@@ -35,16 +42,24 @@ export default {
     return {
       pendingDetailId: null,
       // id vừa được ghi lên URL do tìm kiếm -> watcher bỏ qua, không mở popup
-      syncedRouteId: null
+      syncedRouteId: null,
+      // pbn trên URL đang chờ danh sách để mở popup
+      pendingDetailPbn: null,
+      // đã thử tìm lại bằng phần gốc của pbn (bỏ hậu tố) chưa
+      pbnFallbackTried: false
     }
   },
   computed: {
     routeDetailId() {
       return routeParam(this.$route, 'id')
+    },
+    routeDetailPbn() {
+      return routeParam(this.$route, 'pbn')
     }
   },
   created() {
     this.applyRouteDetailId()
+    this.applyRouteDetailPbn()
   },
   watch: {
     routeDetailId(id) {
@@ -57,9 +72,16 @@ export default {
       this.page = 1
       this.getLists(1)
     },
+    routeDetailPbn(pbn) {
+      if (!pbn || this.routeDetailId) return
+      if (!this.applyRouteDetailPbn()) return
+      this.page = 1
+      this.getLists(1)
+    },
     lists() {
       this.syncRouteDetailId()
       this.openPendingDetail()
+      this.openPendingPbn()
     }
   },
   methods: {
@@ -71,6 +93,51 @@ export default {
       if (!id) return
       this.$set(this.form, 'id', id)
       this.pendingDetailId = id
+    },
+    // Trả về true nếu đã áp dụng pbn từ URL vào ô lọc
+    applyRouteDetailPbn() {
+      const pbn = this.routeDetailPbn
+      if (!pbn || this.routeDetailId) return false
+      if (!this.form || !Object.prototype.hasOwnProperty.call(this.form, 'pbn')) return false
+      this.$set(this.form, 'pbn', pbn)
+      this.pendingDetailPbn = pbn
+      this.pbnFallbackTried = false
+      return true
+    },
+    openPendingPbn() {
+      const pbn = this.pendingDetailPbn
+      if (!pbn) return
+      const rows = (this.lists && this.lists.data) || []
+      const norm = (s) => String(s || '').trim().toUpperCase()
+      const row = rows.find(r => norm(r.pbn) === norm(pbn)) || (rows.length === 1 ? rows[0] : null)
+      if (row) {
+        this.pendingDetailPbn = null
+        this.handleDetail(row)
+        return
+      }
+      if (rows.length === 0) {
+        // PBN26090512-BH-4 -> PBN26090512 (danh sách có thể chỉ lưu phần gốc)
+        const base = pbn.split('-')[0]
+        if (!this.pbnFallbackTried && base && base !== pbn) {
+          this.pbnFallbackTried = true
+          this.$set(this.form, 'pbn', base)
+          this.getLists(1)
+          return // vẫn giữ pendingDetailPbn để xử lý ở lần lists tiếp theo
+        }
+        this.pendingDetailPbn = null
+        Message({
+          message: `Không tìm thấy ticket theo phiếu biên nhận ${pbn}`,
+          type: 'warning',
+          duration: 5 * 1000
+        })
+        return
+      }
+      this.pendingDetailPbn = null
+      Message({
+        message: `Có ${rows.length} ticket theo phiếu biên nhận ${this.form.pbn}, chọn ticket cần xem`,
+        type: 'info',
+        duration: 5 * 1000
+      })
     },
     // Ghi id đang tìm kiếm lên ?id, giữ nguyên hash (#approved=...)
     syncRouteDetailId() {

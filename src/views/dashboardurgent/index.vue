@@ -1,5 +1,7 @@
 <template>
   <div class="app-container" style="background-color: #f0f2f5">
+    <!-- Nút chuông: đăng nhập Identity + tự đăng ký nhận noti khi vào trang -->
+    <NotificationLogin />
     <el-row :gutter="40" class="panel-group">
       <el-col :xs="24" :sm="24" :lg="6" class="card-panel-col">
         <router-link to="/manage/urgent#approved=0" class="card-panel">
@@ -209,11 +211,13 @@ import CountTo from "vue-count-to";
 import PieChart from "./PieChart";
 import { Message } from "element-ui";
 import { removeData } from "@/utils/auth.js";
+import NotificationLogin from "@/components/NotificationLogin";
 
 export default {
   components: {
     CountTo,
     PieChart,
+    NotificationLogin,
   },
   data() {
     return {
