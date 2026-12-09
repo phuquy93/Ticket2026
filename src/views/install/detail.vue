@@ -1098,7 +1098,7 @@
                     />
                   </p>
                 </div>
-                <div class="box">
+                <!-- <div class="box">
                   <h3>Xử lý vi phạm</h3>
 
                   <p style="width: 100%">
@@ -1109,7 +1109,7 @@
                       placeholder="Please input"
                     />
                   </p>
-                </div>
+                </div> -->
                 <div class="box">
                   <h3>Hình ảnh xử lý</h3>
                   <template>
@@ -1903,14 +1903,8 @@ export default {
       }
     },
     handleUpdate(id, approved) {
-      const find = this.personnel.find(
-        (a) => a.desc === "" || a.personnel_note === ""
-      );
-      if (
-        (approved === 2 && this.mnv === null) ||
-        (approved === 2 && this.personnel_note === "") ||
-        find
-      ) {
+      const find = this.personnel.find((a) => a.desc === "");
+      if ((approved === 2 && this.mnv === null) || find) {
         this.$notify.error({
           title: "Error",
           message: "Thông tin mnv, Nội dung vi phạm không để trống !!",

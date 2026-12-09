@@ -683,11 +683,49 @@ export default {
 
         if (!data.code_store) data.code_store = [];
 
-        ["agentNum", "extension", "queueNum", "agentPass"].forEach((key) => {
-          if (data[key] === undefined || data[key] === null) data[key] = "";
+        let flag = data.flag_content;
+        if (typeof flag === "string") {
+          try {
+            flag = JSON.parse(flag);
+          } catch (e) {
+            flag = null;
+          }
+        }
+        flag = flag && typeof flag === "object" ? flag : {};
+
+        const callFields = {
+          agentNum: ["agentNum", "agent_num", "agentnum"],
+          extension: ["extension", "ext"],
+          queueNum: ["queueNum", "queue_num", "queuenum"],
+          agentPass: ["agentPass", "agent_pass", "agentpass"],
+        };
+        const pick = (keys) => {
+          for (const src of [data, flag]) {
+            for (const k of keys) {
+              if (src[k] !== undefined && src[k] !== null && src[k] !== "") {
+                return String(src[k]);
+              }
+            }
+          }
+          return "";
+        };
+
+        const role = Object.assign({}, data, {
+          flag_content: Object.assign(
+            {
+              username_call: "",
+              password_call: "",
+              timeout_call: "",
+              caseout_call: "",
+            },
+            flag
+          ),
+        });
+        Object.keys(callFields).forEach((key) => {
+          role[key] = pick(callFields[key]);
         });
 
-        this.role = Object.assign({}, data);
+        this.role = role;
 
         this.dialogVisible = true;
 
