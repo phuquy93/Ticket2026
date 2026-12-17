@@ -1,15 +1,24 @@
 <template>
   <section class="app-main">
     <transition name="fade-transform" mode="out-in">
-      <router-view :key="key" />
+      <router-view v-if="canAccess" :key="key" />
+      <NotFound v-else key="not-found" />
     </transition>
   </section>
 </template>
 
 <script>
+import NotFound from '@/views/error-page/404'
+import { canAccessRoute } from '@/utils/route-access'
+
 export default {
   name: 'AppMain',
+  components: { NotFound },
   computed: {
+    // Không đủ quyền hoặc URL không tồn tại -> hiện trang 404 thay cho nội dung
+    canAccess() {
+      return canAccessRoute(this.$route)
+    },
     key() {
       return this.$route.path
     }

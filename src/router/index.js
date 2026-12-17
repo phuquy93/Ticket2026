@@ -1069,6 +1069,15 @@ export const constantRoutes = [
 
   //   ]
   // },
+
+  // URL không tồn tại -> Layout + trang 404 (AppMain hiện vì route này không có meta.roles)
+  {
+    path: "*",
+    component: Layout,
+    alwaysShow: false,
+    hidden: true,
+    meta: { title: "Không tìm thấy trang", isTabs: false },
+  },
 ];
 
 const createRouter = () =>

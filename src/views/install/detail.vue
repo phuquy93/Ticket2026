@@ -1264,7 +1264,8 @@ import {
   taoTicketTong,
 } from "@/api/ticket";
 import { Message } from "element-ui";
-import { getUser } from "@/utils/auth.js";
+import { getUser, getLoginToken } from "@/utils/auth.js";
+import { showCallError } from "@/utils/callError";
 import { getlists } from "@/api/department";
 import { getlistsRate } from "@/api/rate";
 import LogPopup from "../Popup/LogPopup.vue";
@@ -1704,7 +1705,7 @@ export default {
             formData.append("dst", phone);
             formData.append("caseOut", data.timeout_call);
             fetch(
-              `${url}/restful/clickToCall?XAccountCode=dmcl_api&XAccessToken=${dataUser.data.data.accessToken}`,
+              `${url}/restful/clickToCall?XAccountCode=dmcl_api&XAccessToken=${dataUser.data.data.accessToken}&token=${encodeURIComponent(getLoginToken())}`,
               {
                 method: "POST",
                 body: formData,
@@ -1717,6 +1718,7 @@ export default {
                     src: data.data.data.src,
                     dst: data.data.data.dst,
                     created_at: new Date().toLocaleString("sv-SE"),
+                    source: data.data.source || "TAS",
                     logRecord: {
                       callKeys: data.data.data.callKey,
                       fromDateTime: new Date().toLocaleString("sv-SE"),
@@ -1749,26 +1751,25 @@ export default {
                         duration: 5 * 1000,
                       });
                     });
-                } else if (
-                  data.status == 200 &&
-                  data?.data?.error?.code == 1201
-                ) {
-                  this.$notify({
-                    title: "Error",
-                    message:
-                      "Vui lòng kiểm tra lại softphone. Hiện softphone chưa được mở!!",
-                    type: "error",
-                  });
+                } else {
+                  showCallError(data);
                 }
                 this.loading = false;
+              })
+              .catch((error) => {
+                this.loading = false;
+                showCallError();
+                console.error("Lỗi clickToCall:", error);
               });
           } else {
             this.loading = false;
+            showCallError();
           }
         })
         .catch((error) => {
           console.error("Lỗi:", error);
           this.loading = false;
+          showCallError();
         });
     },
     closePopup() {

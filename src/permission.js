@@ -3,6 +3,7 @@ import NProgress from 'nprogress' // progress bar
 import 'nprogress/nprogress.css' // progress bar style
 import { getUser, removeData } from '@/utils/auth' // get token from cookie
 import getPageTitle from '@/utils/get-page-title'
+import { canAccessRoute, hasValidUser } from '@/utils/route-access'
 
 NProgress.configure({ showSpinner: false }) // NProgress Configuration
 
@@ -24,15 +25,17 @@ router.beforeEach(async (to, from, next) => {
       NProgress.done()
     } else {
 
-      if (to.meta.roles.find(c => Number(c) === Number(JSON.parse(hasToken).find(a => a.split('=')[0] === 'rule').split('=')[1])) && (to.meta.not_show && to.meta.not_show.find(b => Number(b) === Number(JSON.parse(hasToken).find(a => a.split('=')[0] === 'dataid').split('=')[1]))) === undefined || to?.meta?.showid?.find(a => a == Number(JSON.parse(hasToken).find(a => a.split('=')[0] === 'dataid').split("=")[1]))) {
+      if (hasValidUser()) {
+        // Không đủ quyền / URL không tồn tại: vẫn cho vào, AppMain hiện trang 404 (giữ menu bên trái)
+        if (!canAccessRoute(to)) document.title = getPageTitle('Không tìm thấy trang')
         next()
       } else {
+        // Cookie đăng nhập hỏng -> đăng nhập lại
         removeData('ticket_user')
         removeData('ticket_user_call')
         next(`/login?redirect=${encodeURIComponent(to.fullPath)}`)
         NProgress.done()
       }
-
     }
   } else {
     if (whiteList.indexOf(to.path) !== -1) {

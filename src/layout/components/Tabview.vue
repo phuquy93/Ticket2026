@@ -85,6 +85,7 @@
 
 <script>
 import router from '@/router'
+import { canAccessRoute } from '@/utils/route-access'
 
 export default {
   name: 'Tabview',
@@ -146,7 +147,7 @@ export default {
           path: this.$route.path,
           title: this.$route.meta.title
         }
-        if (filter.length === 0 && this.$route.meta.isTabs === undefined) {
+        if (filter.length === 0 && this.$route.meta.isTabs === undefined && canAccessRoute(this.$route)) {
           getTabViews = [...getTabViews, router]
         }
 
@@ -158,7 +159,7 @@ export default {
     const getTabViews = [...this.$store.state.tabhistory.listTabs]
     const filter = getTabViews.filter((a) => a.path === this.$route.path)
 
-    if (filter.length === 0 && this.$route.meta.isTabs === undefined) {
+    if (filter.length === 0 && this.$route.meta.isTabs === undefined && canAccessRoute(this.$route)) {
       const router = {
         path: this.$route.path,
         title: this.$route.meta.title

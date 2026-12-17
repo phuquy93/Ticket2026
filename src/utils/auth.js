@@ -33,3 +33,14 @@ export function setUserCall(data) {
 export function getUserCall() {
   return Cookies.get(Usercall)
 }
+
+// Token đăng nhập nằm trong cookie ticket_user dạng ["code_store=..", ..., "token=<jwt>"]
+export function getLoginToken() {
+  try {
+    const item = JSON.parse(getUser() || '[]').find((a) => a.startsWith('token='))
+    const token = item ? item.slice('token='.length) : ''
+    return token === 'undefined' || token === 'null' ? '' : token
+  } catch (e) {
+    return ''
+  }
+}

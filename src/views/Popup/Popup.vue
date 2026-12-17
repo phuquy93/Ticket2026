@@ -1225,7 +1225,7 @@
                             type="audio/wav"
                             controls
                             autoplay
-                            :src="`https://dmcl5-cskh.ccms.vn:1101/api/app/v1/playRecord?callLeg=${scope.row.listlog.cdr[0].details[0].callLeg}`"
+                            :src="`${url}/restful/playrecord?callLeg=${encodeURIComponent(scope.row.listlog.cdr[0].details[0].callLeg)}`"
                           ></audio>
                           <el-button
                             size="small"
@@ -1578,7 +1578,9 @@ import {
 } from "@/api/ticket";
 import callGuard from "@/utils/callGuard";
 import { Message } from "element-ui";
-import { getUser } from "@/utils/auth.js";
+import { getUser, getLoginToken } from "@/utils/auth.js";
+import { showCallError } from "@/utils/callError";
+import { downloadCallRecord } from "@/utils/callRecord";
 import { getlists } from "@/api/department";
 import { getlistsRate } from "@/api/rate";
 
@@ -2363,7 +2365,7 @@ export default {
             formData.append("dst", this.phone);
             formData.append("caseOut", data.timeout_call);
             fetch(
-              `${url}/restful/clickToCall?XAccountCode=dmcl_api&XAccessToken=${dataUser.data.data.accessToken}`,
+              `${url}/restful/clickToCall?XAccountCode=dmcl_api&XAccessToken=${dataUser.data.data.accessToken}&token=${encodeURIComponent(getLoginToken())}`,
               {
                 method: "POST",
                 body: formData,
@@ -2376,6 +2378,7 @@ export default {
                     src: data.data.data.src,
                     dst: data.data.data.dst,
                     created_at: new Date().toLocaleString("sv-SE"),
+                    source: data.data.source || "TAS",
                     logRecord: {
                       callKeys: data.data.data.callKey,
                       fromDateTime: new Date().toLocaleString("sv-SE"),
@@ -2427,16 +2430,8 @@ export default {
                       this.clearCallBeacon();
                       this.endCallGuard();
                     });
-                } else if (
-                  data.status == 200 &&
-                  data?.data?.error?.code == 1201
-                ) {
-                  this.$notify({
-                    title: "Error",
-                    message:
-                      "Vui lòng kiểm tra lại softphone. Hiện softphone chưa được mở!!",
-                    type: "error",
-                  });
+                } else {
+                  showCallError(data);
                 }
                 if (!(data.status == 200 && data?.data?.error?.code == 0)) {
                   // không đặt được cuộc gọi -> không có updateRecord -> bỏ chặn
@@ -2448,18 +2443,21 @@ export default {
                 // lỗi khi gọi clickToCall -> bỏ chặn, tránh treo cảnh báo đóng tab
                 this.endCallGuard();
                 this.loading = false;
+                showCallError();
                 console.error("Lỗi clickToCall:", error);
               });
           } else {
             // không lấy được accessToken -> bỏ chặn
             this.endCallGuard();
             this.loading = false;
+            showCallError();
           }
         })
         .catch((error) => {
           // lỗi khi lấy account call -> bỏ chặn
           this.endCallGuard();
           this.loading = false;
+          showCallError();
           console.error("Lỗi:", error);
         });
     },
@@ -2550,31 +2548,32 @@ export default {
             }
           )
             .then((response) => response.json())
-            .then((resinfocall) => {
-              this.loading_record = false;
-              if (!!resinfocall.data.data.cdr.length) {
-                let url = `https://dmcl5-cskh.ccms.vn:1101/api/app/v1/playRecord?callLeg=${resinfocall.data.data.cdr[0].details[0].callLeg}`;
-                const link = document.createElement("a");
-                link.href = url;
-                link.download = "ticket_record_" + this.detail.pbn;
-                link.id = "tempDownloadLink";
-                link.style.display = "none";
-                document.body.appendChild(link);
-                link.click();
-                setTimeout(() => {
-                  document.body.removeChild(link);
-                }, 100);
-                link.onerror = function () {
-                  this.$notify({
-                    title: "Error",
-                    message:
-                      "Không thể tải file. Vui lòng kiểm tra URL hoặc kết nối",
-                    type: "error",
-                  });
-
-                  console.error("Lỗi tải file:", url);
-                };
+            .then(async (resinfocall) => {
+              const cdr = resinfocall.data.data.cdr || [];
+              const downloaded =
+                cdr.length > 0 &&
+                (await downloadCallRecord(
+                  `${this.url}/restful/playrecord?callLeg=${encodeURIComponent(cdr[0].details[0].callLeg)}`,
+                  "ticket_record_" + this.detail.pbn
+                ));
+              if (!downloaded) {
+                this.$notify({
+                  title: "Warning",
+                  message: "Không tìm thấy file ghi âm",
+                  type: "warning",
+                });
               }
+            })
+            .catch((error) => {
+              console.error("Lỗi tải file ghi âm:", error);
+              this.$notify({
+                title: "Error",
+                message: "Không thể tải file ghi âm. Vui lòng thử lại",
+                type: "error",
+              });
+            })
+            .finally(() => {
+              this.loading_record = false;
             });
         });
     },

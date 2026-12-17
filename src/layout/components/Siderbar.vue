@@ -7,7 +7,7 @@
           <router-link to="/" title="Trang chủ">
             <img
               class="logo-img"
-              src="http://180.16.1.133:8080/js/app_serial_system/img/logo.png"
+              src="@/assets/logo.png"
               alt="Điện Máy Chợ Lớn"
             />
           </router-link>
@@ -87,6 +87,7 @@
 <script>
 import { constantRoutes } from "@/router";
 import { getCountTicketXuly } from "@/api/ticket";
+import { canAccessRoute } from "@/utils/route-access";
 
 // Map từng menu (theo path) -> loại ticket tương ứng trên API countticketxuly
 // qua zalo: type 0 | camera: type 1 | đổi trả: type 2 doitra 1 | AI: type 2 doitra 2
@@ -168,6 +169,8 @@ export default {
       notiData: [],
       notiTimer: null,
       groupState: this.loadGroupState(),
+      // Nhóm người dùng tự mở khi không ở chức năng nào (404, Profile...), không lưu lại
+      idleGroups: {},
     };
   },
   created() {
@@ -207,12 +210,17 @@ export default {
       return Number(this.userField("rule")) === 1;
     },
     activePath() {
+      // Trang 404 (không có quyền / URL không tồn tại) -> không thuộc chức năng nào
+      if (!canAccessRoute(this.$route)) return "";
       const parent = this.findParentRoute();
       if (parent && parent.pathparent) {
         return parent.pathparent;
       }
       if (this.$route.params.id) {
-        return this.$route.fullPath.replace("/" + this.$route.params.id, "");
+        // Trang chi tiết /manage/staff/:id -> mục cha trên menu
+        const base = this.$route.path.replace("/" + this.$route.params.id, "");
+        const route = constantRoutes.find((r) => r.path === base);
+        return (route && route.pathparent) || base;
       }
       return this.$route.path;
     },
@@ -281,6 +289,9 @@ export default {
     },
   },
   watch: {
+    "$route.path"() {
+      this.idleGroups = {};
+    },
     // Chuyển trang thì bung nhóm chứa trang đó (nếu người dùng đã đóng trước đó)
     currentGroupKey(key) {
       if (key && this.groupState[key] === false) {
@@ -297,11 +308,17 @@ export default {
       }
     },
     isOpen(group) {
+      // Không ở chức năng nào -> đóng hết, chỉ mở nhóm người dùng vừa bấm
+      if (!this.currentGroupKey) return !!this.idleGroups[group.key];
       if (group.key in this.groupState) return this.groupState[group.key];
       // Mặc định: mở nhóm chứa trang đang xem, nhóm Ticket luôn mở
       return group.key === this.currentGroupKey || group.key === "ticket";
     },
     toggleGroup(key) {
+      if (!this.currentGroupKey) {
+        this.idleGroups = { ...this.idleGroups, [key]: !this.idleGroups[key] };
+        return;
+      }
       const group = this.menuGroups.find((g) => g.key === key);
       this.groupState = { ...this.groupState, [key]: !this.isOpen(group) };
       try {

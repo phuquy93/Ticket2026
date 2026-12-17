@@ -12,7 +12,7 @@
     </div>
 
     <el-dialog
-      :title="session ? 'Nhận notification' : 'Đăng nhập bằng mã nhân viên'"
+      :title="session ? 'Nhận notification' : 'Đăng nhập bằng mã nhân viên identity'"
       :visible.sync="visible"
       width="500px"
       custom-class="noti-login-dialog"

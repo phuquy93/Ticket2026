@@ -153,6 +153,21 @@
             placeholder="Nhập thời gian"
           />
         </el-form-item>
+        <el-form-item label="CaseOut">
+          <el-input
+            v-model="role.flag_content.caseout_call"
+            placeholder="Nhập CaseOut"
+          />
+        </el-form-item>
+        <el-form-item label="Agent Num">
+          <el-input v-model="role.agentNum" placeholder="Nhập Agent Num" />
+        </el-form-item>
+        <el-form-item label="Extension">
+          <el-input v-model="role.extension" placeholder="Nhập Extension" />
+        </el-form-item>
+        <el-form-item label="Queue Num">
+          <el-input v-model="role.queueNum" placeholder="Nhập Queue Num" />
+        </el-form-item>
 
         <el-form-item label="Quyền" prop="rule">
           <el-select v-model="role.rule" placeholder="Select" disabled>
@@ -305,10 +320,14 @@ const defaultRole = {
   status: "1",
   rule: 7,
   code_store: [],
+  agentNum: "",
+  extension: "",
+  queueNum: "",
   flag_content: {
     username_call: "",
     password_call: "",
     timeout_call: "",
+    caseout_call: "",
   },
 };
 
@@ -336,6 +355,9 @@ export default {
         status: 1,
         rule: 7,
         code_store: [],
+        agentNum: "",
+        extension: "",
+        queueNum: "",
         flag_content: {
           username_call: "",
           password_call: "",
@@ -609,7 +631,11 @@ export default {
     },
 
     handleAddRole() {
-      this.role = Object.assign({}, defaultRole);
+      // Tạo mới code_store, flag_content để không dính dữ liệu của lần nhập trước
+      this.role = Object.assign({}, defaultRole, {
+        code_store: [],
+        flag_content: Object.assign({}, defaultRole.flag_content),
+      });
       this.dialogVisible = true;
       this.statusPopup = "Thêm mới";
     },
@@ -625,7 +651,44 @@ export default {
 
         if (!data.code_store) data.code_store = [];
 
-        this.role = Object.assign({}, data);
+        let flag = data.flag_content;
+        if (typeof flag === "string") {
+          try {
+            flag = JSON.parse(flag);
+          } catch (e) {
+            flag = null;
+          }
+        }
+        flag = flag && typeof flag === "object" ? flag : {};
+
+        const callFields = {
+          agentNum: ["agentNum", "agent_num", "agentnum"],
+          extension: ["extension", "ext"],
+          queueNum: ["queueNum", "queue_num", "queuenum"],
+          agentPass: ["agentPass", "agent_pass", "agentpass"],
+        };
+        const pick = (keys) => {
+          for (const src of [data, flag]) {
+            for (const k of keys) {
+              if (src[k] !== undefined && src[k] !== null && src[k] !== "") {
+                return String(src[k]);
+              }
+            }
+          }
+          return "";
+        };
+
+        const role = Object.assign({}, data, {
+          flag_content: Object.assign({}, defaultRole.flag_content, flag),
+        });
+        Object.keys(callFields).forEach((key) => {
+          const value = pick(callFields[key]);
+          // Form QC không có ô Agent Pass: chỉ gửi lại giá trị cũ để khỏi bị mất
+          if (key === "agentPass" && !value) return;
+          role[key] = value;
+        });
+
+        this.role = role;
 
         this.dialogVisible = true;
 

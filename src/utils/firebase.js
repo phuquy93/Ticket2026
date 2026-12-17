@@ -176,10 +176,12 @@ function attachForegroundListener(m) {
     console.log("[Push] Nhận:", payload);
     const n = payload.notification || {};
     const d = payload.data || {};
-    if (ALLOWED_PUSH_ACTIONS.indexOf(d._action) === -1) {
+    const code = getPushTicketCode(d, n);
+    if (ALLOWED_PUSH_ACTIONS.indexOf(d._action) === -1 && !code) {
       console.log("[Push] Bỏ qua vì _action không nằm trong ALLOWED_PUSH_ACTIONS:", d._action);
       return;
     }
+    logPushTicket(d, code);
     const toast = ElNotification({
       title: n.title || d.title || "Thông báo",
       message: (n.body || d.body || "") + " (bấm để xem chi tiết)",
@@ -188,7 +190,7 @@ function attachForegroundListener(m) {
       duration: 8000,
       onClick: () => {
         toast.close();
-        openPushUrl(getPushUrl(d));
+        openPushUrl(getPushUrl(d, n));
       },
     });
   });
@@ -196,16 +198,76 @@ function attachForegroundListener(m) {
 }
 
 /**
+ * [DEBUG] Log dữ liệu phiếu khi có noti: data trong payload + ticket tra theo phiếu biên nhận (_code).
+ * Gọi API giống trang Cuộc gọi khẩn (type = 4); không có dòng nào thì thử lại phần gốc
+ * (PBN26090512-BH-4 -> PBN26090512). Không throw.
+ */
+async function logPushTicket(d, code) {
+  console.log("[Push] Data phiếu trong payload:", d, "| Mã phiếu:", code);
+  if (!code) return;
+  try {
+    // import động để tránh vòng import request <-> store <-> utils/firebase
+    const { getLists } = await import("@/api/ticket");
+    const query = (pbn) =>
+      getLists({
+        page: 1,
+        approved: "",
+        code_store: "",
+        date_cre_date_start: "",
+        date_cre_date_end: "",
+        phone: "",
+        pbn,
+        type: 4,
+        tienphat: "",
+      });
+    let pbn = code;
+    let res = await query(pbn);
+    let rows = (res && res.data && res.data.data) || [];
+    const base = code.split("-")[0];
+    if (!rows.length && base && base !== code) {
+      pbn = base;
+      res = await query(pbn);
+      rows = (res && res.data && res.data.data) || [];
+    }
+    if (!rows.length) {
+      console.log("[Push] Không tìm thấy ticket theo phiếu biên nhận", code, res);
+      return;
+    }
+    console.log("[Push] Ticket theo phiếu biên nhận " + pbn + " (" + rows.length + " dòng):", rows);
+  } catch (e) {
+    console.warn("[Push] Lấy data phiếu lỗi:", e);
+  }
+}
+
+/**
  * Đường dẫn mở khi bấm thông báo, theo data._action.
  * GIỮ TRÙNG với hàm pushPath trong public/firebase-messaging-sw.js.
  */
-export function getPushUrl(data) {
+export function getPushUrl(data, notification) {
   const d = data || {};
   if (d.url) return d.url;
-  if (d._action === "ticket.late_reported" && d._code) {
-    return "/manage/urgent?pbn=" + encodeURIComponent(d._code);
+  const code = getPushTicketCode(d, notification);
+  return code ? "/manage/urgent?pbn=" + encodeURIComponent(code) : "/";
+}
+
+/**
+ * Mã phiếu biên nhận của thông báo "Phiếu giao trễ", "" nếu không phải / không tìm thấy.
+ * Ưu tiên data._code (và vài tên khác), không có thì lấy từ nội dung
+ * "Phiếu giao trễ H01826116800. Lý do: ..." -> H01826116800.
+ * GIỮ TRÙNG với pushPath trong public/firebase-messaging-sw.js.
+ */
+export function getPushTicketCode(data, notification) {
+  const d = data || {};
+  const n = notification || {};
+  const text = (n.title || d.title || "") + " " + (n.body || d.body || "");
+  const isLate = d._action === "ticket.late_reported" || /giao trễ/i.test(text);
+  if (!isLate) return "";
+  let code = d._code || d.code || d.pbn || d._pbn || "";
+  if (!code) {
+    const m = text.match(/giao trễ\s+([A-Za-z]*\d[A-Za-z0-9-]*[A-Za-z0-9])/i);
+    code = m ? m[1] : "";
   }
-  return "/";
+  return String(code).trim();
 }
 
 /** Chuyển trang trong SPA (không reload). */
@@ -237,10 +299,17 @@ function listenPushClicks() {
   pushClickChannel = new BroadcastChannel("dmcl-push");
   pushClickChannel.onmessage = (e) => {
     const msg = e.data || {};
-    if (msg.type !== "open" || !document.hasFocus()) return;
+    if (msg.type !== "open") return;
+    // SW báo kèm URL của tab vừa được focus -> chỉ tab đó chuyển trang.
+    // (Không dựa vào document.hasFocus(): ngay sau khi bấm thông báo Windows, cửa sổ Chrome
+    // có thể chưa kịp nhận focus nên tin nhắn bị bỏ qua và tab đứng yên ở trang cũ.)
+    if (msg.target ? msg.target !== window.location.href : !document.hasFocus()) return;
     openPushUrl(msg.url);
   };
 }
+// Nghe ngay khi app load (store/user.js import file này lúc khởi động), không đợi registerPush:
+// tab đang ở trang khác (vd. dashboardurgent) vẫn chuyển được khi bấm thông báo.
+if (typeof window !== "undefined") listenPushClicks();
 
 /**
  * Bật nhận push cho user Identity đang đăng nhập:

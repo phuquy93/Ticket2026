@@ -7,13 +7,22 @@
 // (Firebase chỉ mở trang khi payload có fcmOptions.link / click_action; không có thì bấm vào không làm gì.)
 // Đường dẫn mở khi bấm thông báo, theo data._action.
 // GIỮ TRÙNG với getPushUrl trong src/utils/firebase.js.
-function pushPath(d) {
+// n = { title, body } của thông báo: dự phòng khi data BE gửi không có _action / _code.
+function pushPath(d, n) {
   d = d || {};
+  n = n || {};
   if (d.url) return d.url;
-  if (d._action === "ticket.late_reported" && d._code) {
-    return "/manage/urgent?pbn=" + encodeURIComponent(d._code);
+  var text = (n.title || d.title || "") + " " + (n.body || d.body || "");
+  var isLate = d._action === "ticket.late_reported" || /giao trễ/i.test(text);
+  if (!isLate) return "/";
+  var code = d._code || d.code || d.pbn || d._pbn || "";
+  if (!code) {
+    // "Phiếu giao trễ H01826116800. Lý do: ..." -> H01826116800
+    var m = text.match(/giao trễ\s+([A-Za-z]*\d[A-Za-z0-9-]*[A-Za-z0-9])/i);
+    code = m ? m[1] : "";
   }
-  return "/";
+  code = String(code).trim();
+  return code ? "/manage/urgent?pbn=" + encodeURIComponent(code) : "/";
 }
 
 // Báo tab đang mở chuyển trang (trang nghe ở listenPushClicks trong src/utils/firebase.js)
@@ -23,24 +32,33 @@ self.addEventListener("notificationclick", function (event) {
   var data = (event.notification && event.notification.data) || {};
   var fcm = data.FCM_MSG; // thông báo do Firebase tự hiện (payload có "notification")
   if (!data.__dmcl && !fcm) return; // không phải thông báo push của mình
-  if (fcm && ((fcm.fcmOptions && fcm.fcmOptions.link) ||
+  var shown = { title: event.notification.title, body: event.notification.body };
+  var path = fcm ? pushPath(fcm.data, fcm.notification || shown) : (data.url || "/");
+  // [DEBUG] xem ở DevTools > Application > Service workers > Inspect
+  console.log("[Push SW] Bấm thông báo:", { fcm: fcm, shown: shown, path: path });
+  // Có link BE gửi (fcmOptions.link / click_action) mà mình không tự tính được trang chi tiết
+  // -> để Firebase mở link đó. Tính được (vd. phiếu giao trễ có _code) thì luôn mở trang của mình.
+  if (fcm && path === "/" && ((fcm.fcmOptions && fcm.fcmOptions.link) ||
       (fcm.notification && fcm.notification.click_action))) {
-    return; // có link -> để Firebase tự mở đúng link
+    return;
   }
   event.stopImmediatePropagation(); // không cho handler của Firebase chạy nữa
   event.notification.close();
-  var path = fcm ? pushPath(fcm.data) : (data.url || "/");
   var url = new URL(path, self.location.origin).href;
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
-      for (var i = 0; i < list.length; i++) {
-        if (list[i].url.indexOf(self.location.origin) === 0 && "focus" in list[i]) {
-          return list[i].focus().then(function () {
-            if (pushChannel) pushChannel.postMessage({ type: "open", url: url });
-          });
+      var mine = list.filter(function (c) {
+        return c.url.indexOf(self.location.origin) === 0 && "focus" in c;
+      });
+      if (!mine.length) return clients.openWindow(url);
+      // Ưu tiên tab đang được focus, không có thì lấy tab đầu tiên
+      var target = mine.filter(function (c) { return c.focused; })[0] || mine[0];
+      return target.focus().then(function (c) {
+        // Báo đúng tab vừa focus chuyển trang (trang so khớp target với location.href)
+        if (pushChannel) {
+          pushChannel.postMessage({ type: "open", url: url, target: (c || target).url });
         }
-      }
-      return clients.openWindow(url);
+      });
     })
   );
 });
@@ -61,6 +79,8 @@ firebase.initializeApp({
 var messaging = firebase.messaging();
 
 messaging.onBackgroundMessage(function (payload) {
+  // [DEBUG] Log data phiếu khi tab ẩn / đóng (xem ở DevTools > Application > Service workers > Inspect)
+  console.log("[Push SW] Nhận:", payload, "Data phiếu:", payload.data);
   // Có phần "notification" -> Firebase đã tự hiện (không chặn được), không hiện lại để tránh trùng.
   if (payload.notification) return;
 
@@ -71,6 +91,6 @@ messaging.onBackgroundMessage(function (payload) {
     body: d.body || "",
     icon: d.imageUrl || d.avatarUrl || "/favicon.ico",
     tag: d._messageId, // cùng 1 message gửi lại -> thay thế, không hiện trùng
-    data: { __dmcl: true, url: pushPath(d) },
+    data: { __dmcl: true, url: pushPath(d, { title: d.title, body: d.body }) },
   });
 });

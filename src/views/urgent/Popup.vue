@@ -704,7 +704,13 @@
                   <el-input
                     v-model="personnel_note"
                     type="textarea"
-                    placeholder="Nội dung"
+                    placeholder="Nội dung gửi giao nhận"
+                  />
+                  <el-input
+                    v-model="note_qc"
+                    type="textarea"
+                    placeholder="Ghi chú của QC"
+                    style="margin-top: 10px"
                   />
                   <div
                     style="
@@ -767,52 +773,30 @@
                     >Lưu</el-button
                   >
                 </div>
-                <div v-else>
-                  <div>{{ personnel_note }}</div>
-                  <div
-                    class="display: flex; margin-top: 10px; gap: 10px; flex-wrap: wrap;"
-                  >
-                    <div>
-                      <b
-                        style="
-                          font-size: 14px;
-                          display: block;
-                          margin-bottom: 7px;
-                        "
-                        >Ngày hẹn</b
-                      >
-                      <div
-                        style="
-                          display: flex;
-                          gap: 5px;
-                          font-size: 14px;
-                          margin-bottom: 7px;
-                        "
-                      >
-                        Từ giờ:
-                        <div>{{ ngay_hen || "N/A" }} {{ gio_bat_dau }}</div>
+                <div v-else class="qc-view">
+                  <div class="qc-view__item">
+                    <div class="qc-view__label">Nội dung gửi giao nhận</div>
+                    <div v-if="personnel_note" class="qc-view__text">{{ personnel_note }}</div>
+                    <div v-else class="qc-view__empty">Chưa có</div>
+                  </div>
+                  <div class="qc-view__item">
+                    <div class="qc-view__label">Ghi chú của QC</div>
+                    <div v-if="note_qc" class="qc-view__text">{{ note_qc }}</div>
+                    <div v-else class="qc-view__empty">Chưa có</div>
+                  </div>
+                  <div class="qc-view__row">
+                    <div class="qc-view__item">
+                      <div class="qc-view__label">Thời gian hẹn</div>
+                      <div v-if="thoiGianHenText" class="qc-view__text">
+                        <b>{{ thoiGianHenText.gio }}</b>
+                        {{ thoiGianHenText.ngay }}
                       </div>
-                      <div
-                        style="
-                          display: flex;
-                          gap: 5px;
-                          font-size: 14px;
-                          margin-bottom: 7px;
-                        "
-                      >
-                        Đến giờ:
-                        <div>{{ ngay_hen || "N/A" }} {{ gio_ket_thuc }}</div>
-                      </div>
-                      <b
-                        style="
-                          font-size: 14px;
-                          display: block;
-                          margin-bottom: 7px;
-                        "
-                        >Số lần hẹn</b
-                      >
-                      <div style="font-size: 14px; display: block">
-                        {{ so_lan_hen_ticket || "N/A" }}
+                      <div v-else class="qc-view__empty">Chưa hẹn</div>
+                    </div>
+                    <div class="qc-view__item">
+                      <div class="qc-view__label">Số lần hẹn</div>
+                      <div class="qc-view__text">
+                        {{ so_lan_hen_ticket || 0 }} lần
                       </div>
                     </div>
                   </div>
@@ -1419,7 +1403,7 @@
                             type="audio/wav"
                             controls
                             autoplay
-                            :src="`https://dmcl5-cskh.ccms.vn:1101/api/app/v1/playRecord?callLeg=${scope.row.listlog.cdr[0].details[0].callLeg}`"
+                            :src="`${url}/restful/playrecord?callLeg=${encodeURIComponent(scope.row.listlog.cdr[0].details[0].callLeg)}`"
                           ></audio>
                           <el-button
                             v-else
@@ -1802,7 +1786,9 @@ import {
   saveQcdanhgia,
 } from "@/api/ticket";
 import { Message } from "element-ui";
-import { getUser } from "@/utils/auth.js";
+import { getUser, getLoginToken } from "@/utils/auth.js";
+import { showCallError } from "@/utils/callError";
+import { downloadCallRecord } from "@/utils/callRecord";
 import { getlists } from "@/api/department";
 import { getlistsRate } from "@/api/rate";
 
@@ -1832,6 +1818,7 @@ export default {
       loading: false,
       personnel_name: "",
       personnel_note: "",
+      note_qc: "",
       list_rate: [],
       code_store: "",
       // note_report: "",
@@ -1890,6 +1877,14 @@ export default {
   computed: {
     user() {
       return this.$store.state.user.user;
+    },
+    // Thời gian hẹn cho phần chỉ xem: { gio: "16:30 - 16:45", ngay: "10/12/2026" }
+    thoiGianHenText() {
+      if (!this.ngay_hen) return null;
+      return {
+        gio: [this.gio_bat_dau, this.gio_ket_thuc].filter(Boolean).join(" - "),
+        ngay: String(this.ngay_hen).split("-").reverse().join("/"),
+      };
     },
     userRule() {
       if (this.user && this.user.length > 0) {
@@ -1967,6 +1962,12 @@ export default {
       this.detail.flag_content.personnel_note
     ) {
       this.personnel_note = this.detail.flag_content.personnel_note;
+    }
+    if (
+      this.detail.flag_content !== null &&
+      this.detail.flag_content.note_qc
+    ) {
+      this.note_qc = this.detail.flag_content.note_qc;
     }
     if (this.detail.personnel_name !== null) {
       this.personnel_name = this.detail.personnel_name;
@@ -2235,6 +2236,7 @@ export default {
       this.note_user_expertise = "";
       this.personnel_name = "";
       this.personnel_note = "";
+      this.note_qc = "";
       this.note_nhan_xet_xu_ly = "";
       this.note_nhan_vien_nhan_xet = "";
       this.type_xu_ly = 0;
@@ -2542,7 +2544,7 @@ export default {
             formData.append("dst", this.phone);
             formData.append("caseOut", data.timeout_call);
             fetch(
-              `${url}/restful/clickToCall?XAccountCode=dmcl_api&XAccessToken=${dataUser.data.data.accessToken}`,
+              `${url}/restful/clickToCall?XAccountCode=dmcl_api&XAccessToken=${dataUser.data.data.accessToken}&token=${encodeURIComponent(getLoginToken())}`,
               {
                 method: "POST",
                 body: formData,
@@ -2555,6 +2557,7 @@ export default {
                     src: data.data.data.src,
                     dst: data.data.data.dst,
                     created_at: new Date().toLocaleString("sv-SE"),
+                    source: data.data.source || "TAS",
                     logRecord: {
                       callKeys: data.data.data.callKey,
                       fromDateTime: new Date().toLocaleString("sv-SE"),
@@ -2600,22 +2603,26 @@ export default {
                         duration: 5 * 1000,
                       });
                     });
-                } else if (
-                  data.status == 200 &&
-                  data?.data?.error?.code == 1201
-                ) {
-                  this.$notify({
-                    title: "Error",
-                    message:
-                      "Vui lòng kiểm tra lại softphone. Hiện softphone chưa được mở!!",
-                    type: "error",
-                  });
+                } else {
+                  showCallError(data);
                 }
                 this.loading = false;
+              })
+              .catch((error) => {
+                this.loading = false;
+                showCallError();
+                console.error("Lỗi clickToCall:", error);
               });
+          } else {
+            this.loading = false;
+            showCallError();
           }
         })
-        .catch((error) => console.error("Lỗi:", error));
+        .catch((error) => {
+          this.loading = false;
+          showCallError();
+          console.error("Lỗi:", error);
+        });
     },
     disabled() {
       if (this.personnel_name.trim() !== "") {
@@ -2704,25 +2711,32 @@ export default {
             }
           )
             .then((response) => response.json())
-            .then((resinfocall) => {
-              this.loading_record = true;
-              let url = `https://dmcl5-cskh.ccms.vn:1101/api/app/v1/playRecord?callLeg=${resinfocall.data.data.cdr[0].details[0].callLeg}`;
-              const link = document.createElement("a");
-              link.href = url;
-              link.download = "ticket_record_" + this.detail.pbn;
-              link.id = "tempDownloadLink";
-              link.style.display = "none";
-              document.body.appendChild(link);
-              link.click();
-              setTimeout(() => {
-                document.body.removeChild(link);
-              }, 100);
-              link.onerror = function () {
-                alert(
-                  "Không thể tải file. Vui lòng kiểm tra URL hoặc kết nối."
-                );
-                console.error("Lỗi tải file:", url);
-              };
+            .then(async (resinfocall) => {
+              const cdr = resinfocall.data.data.cdr || [];
+              const downloaded =
+                cdr.length > 0 &&
+                (await downloadCallRecord(
+                  `${this.url}/restful/playrecord?callLeg=${encodeURIComponent(cdr[0].details[0].callLeg)}`,
+                  "ticket_record_" + this.detail.pbn
+                ));
+              if (!downloaded) {
+                this.$notify({
+                  title: "Warning",
+                  message: "Không tìm thấy file ghi âm",
+                  type: "warning",
+                });
+              }
+            })
+            .catch((error) => {
+              console.error("Lỗi tải file ghi âm:", error);
+              this.$notify({
+                title: "Error",
+                message: "Không thể tải file ghi âm. Vui lòng thử lại",
+                type: "error",
+              });
+            })
+            .finally(() => {
+              this.loading_record = false;
             });
         });
     },
@@ -2790,11 +2804,11 @@ export default {
       this.loading = false;
     },
     saveQcdanhgia() {
-      // Bắt buộc nhập nội dung QC đánh giá
+      // Bắt buộc nhập nội dung gửi giao nhận (note_qc không bắt buộc)
       if (!this.personnel_note || !this.personnel_note.trim()) {
         this.$notify.warning({
           title: "Cảnh báo",
-          message: "Vui lòng nhập Nội dung QC đánh giá",
+          message: "Vui lòng nhập Nội dung gửi giao nhận",
         });
         return false;
       }
@@ -2839,6 +2853,7 @@ export default {
       const formData = new FormData();
       formData.append("id", this.detail.id);
       formData.append("personnel_note", this.personnel_note);
+      formData.append("note_qc", this.note_qc);
       formData.append("so_lan_hen_ticket", this.so_lan_hen_ticket);
       formData.append("thoi_gian_hen", thoi_gian_hen);
       formData.append("thoi_gian_hen_2", thoi_gian_hen_2);
@@ -2921,5 +2936,48 @@ export default {
 }
 .box-detail .box {
   padding-bottom: 0;
+}
+
+/* QC gửi giao nhận - phần chỉ xem */
+.qc-view {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  margin: 5px 0;
+  background: #fff;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+}
+.qc-view__item {
+  padding: 8px 12px;
+}
+.qc-view > .qc-view__item {
+  border-bottom: 1px solid #ebeef5;
+}
+.qc-view__row {
+  display: flex;
+  flex-wrap: wrap;
+}
+.qc-view__row .qc-view__item:first-child {
+  flex: 1;
+}
+.qc-view__label {
+  margin-bottom: 3px;
+  font-size: 13px;
+  line-height: 18px;
+  color: #73767a;
+}
+.qc-view__text,
+.qc-view__empty {
+  font-size: 15px;
+  line-height: 22px;
+  color: #303133;
+  word-break: break-word;
+}
+.qc-view > .qc-view__item > .qc-view__text {
+  white-space: pre-line;
+}
+.qc-view__empty {
+  color: #a8abb2;
 }
 </style>
