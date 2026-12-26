@@ -1,0 +1,187 @@
+// Bố cục popup giống các ticket khác, viết riêng trong .tz-popup để không ảnh hưởng popup khác
+.el-dialog.tz-dialog {
+  width: 100% !important;
+  max-width: 1200px !important;
+  .el-dialog__body {
+    padding: 0 20px 20px;
+  }
+}
+.tz-popup {
+  a {
+    color: #409eff;
+  }
+  .tz-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 20px;
+    padding: 15px 20px;
+    border-bottom: 2px solid #e4e7ed;
+    border-radius: 4px;
+    background: #f5f7fa;
+    font-size: 14px;
+  }
+  .tz-header-left,
+  .tz-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 15px;
+  }
+  .tz-actions {
+    gap: 10px;
+    .el-button {
+      margin: 0;
+    }
+  }
+  .tz-header-note {
+    width: 100%;
+  }
+  .tz-st {
+    margin-left: 6px;
+    padding: 4px 12px;
+    border-radius: 4px;
+    background: #d9ecff;
+    color: #409eff;
+    font-size: 13px;
+    font-weight: 600;
+    &.info {
+      background: #e9e9eb;
+      color: #909399;
+    }
+    &.success {
+      background: #e1f3d8;
+      color: #67c23a;
+    }
+    &.warning {
+      background: #fdf6ec;
+      color: #e6a23c;
+    }
+    &.danger {
+      background: #ffeded;
+      color: #ff4949;
+    }
+  }
+  .tz-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .tz-card-box {
+    border: 1px solid #e4e7ed;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    &.full {
+      grid-column: 1 / -1;
+    }
+    > header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+      padding: 10px;
+      border-bottom: 2px solid #f0f0f0;
+      i {
+        color: #409eff;
+        font-size: 18px;
+      }
+      h3 {
+        margin: 0;
+        color: #303133;
+        font-size: 15px;
+        font-weight: 600;
+      }
+    }
+  }
+  .tz-field {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 12px;
+    padding: 0 15px;
+    font-size: 16px;
+    &.odd {
+      padding: 5px 15px;
+      background: #f1f0f0;
+    }
+    > label {
+      flex-shrink: 0;
+      width: 155px;
+      color: #606266;
+      font-weight: bold;
+      word-break: normal;
+      i {
+        color: #ff4949;
+        font-style: normal;
+      }
+    }
+    > div {
+      flex: 1;
+      min-width: 0;
+      color: #303133;
+      white-space: pre-line;
+      word-break: break-word;
+    }
+  }
+  // Tài liệu đính kèm: chia cột đều nhau
+  .tz-docs {
+    display: flex;
+    flex-wrap: wrap;
+    > div {
+      flex: 1;
+      min-width: 200px;
+      padding: 0 15px 15px;
+      border-right: 1px solid #f0f0f0;
+      &:last-child {
+        border-right: 0;
+      }
+    }
+    h4 {
+      margin: 0 0 8px;
+      color: #606266;
+      font-size: 14px;
+    }
+  }
+  .tz-images {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    .el-image {
+      width: 90px;
+      height: 90px;
+      border: 1px solid #ebeef5;
+      border-radius: 4px;
+    }
+  }
+  .tz-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    .el-input {
+      flex: 1;
+      min-width: 120px;
+    }
+    .el-button {
+      margin: 0;
+    }
+  }
+  .tz-note {
+    color: #909399;
+    font-size: 13px;
+  }
+}
+@media (max-width: 1024px) {
+  .tz-popup .tz-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tz-popup .tz-field {
+    flex-direction: column;
+    gap: 6px;
+    > div {
+      width: 100%;
+    }
+  }
+}

@@ -104,6 +104,8 @@ const NOTI_CONFIG = {
   "/manage/dashboardonline": { type: 5 },
   "/manage/dashboardsupplies": { type: 3 },
   "/manage/dashboardurgent": { type: 4 },
+  // Tin nhắn Zalo: cộng 2 tab hỗ trợ (doitra 1) + khiếu nại (doitra 2)
+  "/manage/ticket-zalo": { type: 8, sum: true },
 };
 
 // Nhóm menu sidebar (theo path của route cha trong router). Route alwaysShow
@@ -124,6 +126,7 @@ const GROUPS = [
       "/manage/dashboardonline",
       "/manage/dashboardsupplies",
       "/manage/dashboardurgent",
+      "/manage/ticket-zalo",
     ],
   },
   { key: "report", label: "Báo cáo", paths: ["/manage/record"] },
@@ -153,6 +156,7 @@ const ICONS = {
   "/manage/dashboardonline": "fas fa-globe-asia",
   "/manage/dashboardsupplies": "fas fa-boxes",
   "/manage/dashboardurgent": "fas fa-phone-volume",
+  "/manage/ticket-zalo": "fas fa-comments",
   "/manage/store": "fas fa-store",
   "/manage/user": "fas fa-user",
   "/manage/userqc": "fas fa-user-shield",
@@ -348,6 +352,11 @@ export default {
     getNoti(path) {
       const cfg = NOTI_CONFIG[path];
       if (!cfg) return 0;
+      if (cfg.sum) {
+        return this.notiData
+          .filter((a) => Number(a.type) === cfg.type)
+          .reduce((sum, a) => sum + (Number(a.count_ticket) || 0), 0);
+      }
       const found = this.notiData.find(
         (a) =>
           Number(a.type) === cfg.type &&

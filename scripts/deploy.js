@@ -7,8 +7,9 @@
 //
 // Thông tin host/user/password đọc từ deploy.local.json (không commit, xem deploy.example.json).
 //
-// Lưu ý: vue.config.js đặt filenameHashing: false nên app.js, chunk-vendors.js, *.css... giữ nguyên tên
-// giữa các bản build → luôn upload lại toàn bộ file, không bỏ qua theo tên/size như bên masterdata.
+// Lưu ý: vue.config.js đang tắt filenameHashing vì PHP trên server gọi cố định /static/js/app.js.
+// Nếu bật lại hash khi PHP chưa đọc index.html mới: trang vẫn ở bản cũ, và --clean sẽ xoá app.js
+// mà PHP đang gọi -> trắng trang.
 
 const fs = require('fs')
 const path = require('path')

@@ -337,6 +337,51 @@ export const constantRoutes = [
     ],
   },
   {
+    path: "/manage/ticket-zalo",
+    component: Layout,
+    alwaysShow: true,
+    name: "TicketZaloLayout",
+    id: 1,
+    meta: {
+      title: "Ticket tin nhắn Zalo",
+      icon: "fa fa-align-left",
+      roles: [1, 2, 3, 6, 8],
+    },
+    children: [
+      {
+        path: "",
+        component: () => import("@/views/ticketzalo/"),
+        name: "TicketZalo",
+        meta: {
+          title: "Ticket tin nhắn Zalo",
+          roles: [1, 2, 3, 6, 8],
+        },
+      },
+    ],
+  },
+  {
+    path: "/manage/ticket-zalo/list",
+    pathparent: "/manage/ticket-zalo",
+    component: Layout,
+    alwaysShow: false,
+    name: "TicketZaloListLayout",
+    meta: {
+      title: "Quản lý ticket tin nhắn Zalo",
+      roles: [1, 2, 3, 6, 8],
+    },
+    children: [
+      {
+        path: "/manage/ticket-zalo/list",
+        component: () => import("@/views/ticketzalo/list.vue"),
+        name: "TicketZaloList",
+        meta: {
+          title: "Quản lý ticket tin nhắn Zalo",
+          roles: [1, 2, 3, 6, 8],
+        },
+      },
+    ],
+  },
+  {
     path: "/manage/store",
     component: Layout,
     alwaysShow: true,
@@ -1088,6 +1133,20 @@ const createRouter = () =>
   });
 
 const router = createRouter();
+
+// Sau khi deploy bản mới, tab đang mở sẵn vẫn giữ app cũ; khi chuyển trang nó tải chunk tên cũ
+// (đã bị xoá / đổi hash) -> lỗi. Gặp lỗi tải chunk thì tải lại trang 1 lần để lấy bản mới.
+router.onError((error) => {
+  const msg = (error && error.message) || "";
+  if (/Loading (CSS )?chunk .+ failed/i.test(msg) || (error && error.name === "ChunkLoadError")) {
+    const key = "chunk-reload-at";
+    const last = Number(sessionStorage.getItem(key) || 0);
+    if (Date.now() - last > 10000) {
+      sessionStorage.setItem(key, String(Date.now()));
+      window.location.reload();
+    }
+  }
+});
 
 // Detail see: https://github.com/vuejs/vue-router/issues/1234#issuecomment-357941465
 export function resetRouter() {

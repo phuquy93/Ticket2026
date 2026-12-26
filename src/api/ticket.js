@@ -90,11 +90,29 @@ export function getDashboardurgent() {
   });
 }
 
-export function getCountTicketXuly() {
-  return request({
+// Sidebar và trang Ticket tin nhắn Zalo cùng cần số này khi mở trang:
+// dùng chung lượt gọi đang chạy hoặc vừa xong (trong 10 giây), force = gọi mới
+let countXulyCall = null;
+let countXulyAt = 0;
+export function getCountTicketXuly(force = false) {
+  if (!force && countXulyCall && Date.now() - countXulyAt < 10000) {
+    return countXulyCall;
+  }
+  const call = request({
     url: "/restful/countticketxuly?",
     method: "get",
   });
+  countXulyCall = call;
+  countXulyAt = Date.now();
+  call.then(
+    () => {
+      if (countXulyCall === call) countXulyAt = Date.now();
+    },
+    () => {
+      if (countXulyCall === call) countXulyCall = null;
+    }
+  );
+  return call;
 }
 
 export function getLists(data) {
